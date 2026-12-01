@@ -42,6 +42,10 @@ Mike Anderson
 
 Forecasting agents often justify a position with something like "sentiment looks bullish", with no date, no numbers and no source. I wanted a tool an agent can call that returns a short note with the exact figures, the CMC timestamp they came from, and a hash that ties the note to the raw responses.
 
+### What it adds over a plain API call
+
+A single quotes call gives a price. It does not say what that price means for one side of one question. The tool joins three endpoints, picks the coin by id so a ticker clash cannot slip in, turns the numbers into a verdict for the side and direction the agent holds, and hashes the raw responses so a forecaster can check the note was not edited. An agent gets one dated paragraph it can cite, through MCP, instead of three JSON blobs to interpret.
+
 ### How it works
 
 It calls three CoinMarketCap endpoints:

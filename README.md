@@ -10,7 +10,7 @@ I built it because forecasting agents tend to write notes like "the market looks
 
 ![Architecture](https://raw.githubusercontent.com/manderson240/cmc-delphi-signal-bridge/main/docs/architecture_diagram.png)
 
-Demo video (115 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw.githubusercontent.com/manderson240/cmc-delphi-signal-bridge/main/docs/cmc_bridge_demo.mp4). Every code panel in it is cut from the current source and every terminal panel is real output from the captured responses.
+Demo video (143 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw.githubusercontent.com/manderson240/cmc-delphi-signal-bridge/main/docs/cmc_bridge_demo.mp4). Every code panel in it is cut from the current source and every terminal panel is real output from the captured responses.
 
 ## CoinMarketCap endpoints
 
@@ -87,7 +87,7 @@ They cover the regime thresholds on both sides of each boundary, every regime, s
 
 - Repository: this one, MIT licensed.
 - Architecture diagram: `docs/architecture_diagram.png`.
-- Demo video: `docs/cmc_bridge_demo.mp4`, 115 seconds, 2560x1440, narrated.
+- Demo video: `docs/cmc_bridge_demo.mp4`, 143 seconds, 2560x1440, narrated.
 - BUIDL text: `BUIDL_SUBMISSION.md`.
 - API notes: `docs/cmc_api_feedback.md`.
 
