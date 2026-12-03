@@ -18,8 +18,8 @@ Three calls per note, one credit each:
 
 | Endpoint | What I use from it |
 |---|---|
-| `GET /v3/cryptocurrency/quotes/latest?id=1,1027,5426` | price, 24h change and market cap of the asset the note is about (BTC, ETH or SOL), plus BTC for context |
-| `GET /v1/global-metrics/quotes/latest` | BTC dominance and `total_market_cap_yesterday_percentage_change` |
+| `GET /v3/cryptocurrency/quotes/latest?id=1,1027,5426&convert=USD` | price, 24h change and market cap of the asset the note is about (BTC, ETH or SOL), plus BTC for context |
+| `GET /v1/global-metrics/quotes/latest?convert=USD` | BTC dominance and `total_market_cap_yesterday_percentage_change` |
 | `GET /v3/fear-and-greed/latest` | index value and its label |
 
 With `CMC_API_KEY` set, the client calls `https://pro-api.coinmarketcap.com` with the `X-CMC_PRO_API_KEY` header. Without a key it calls the same routes under `/public-api`, which CMC serves anonymously with a low rate limit.

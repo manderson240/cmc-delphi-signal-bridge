@@ -62,6 +62,14 @@ The repo ships three unedited keyless responses captured on 2026-11-26 at 05:20 
 
 "As of 2026-11-26T05:20:17.241Z, CoinMarketCap shows BTC at $60,871.35 (+2.87% over 24h, market cap $1,224.58B), BTC dominance at 58.72%, total market cap +2.56% against yesterday, and the Fear and Greed Index at 10 (Extreme fear). I read that as a mixed market, which is neutral for YES on "Will BTC close the week higher than it opened?"."
 
+One raw response, copied unedited from `src/cmc_delphi_bridge/samples/fear_and_greed_v3.json`. It came from the keyless URL `https://pro-api.coinmarketcap.com/public-api/v3/fear-and-greed/latest`. No API key was used or is stored, these are keyless public-api samples.
+
+```json
+{"data":{"value":10,"update_time":"2026-11-26T05:08:10.060Z","value_classification":"Extreme fear"},"status":{"timestamp":"2026-11-26T05:20:08.653Z","error_code":"0","error_message":"","elapsed":1,"credit_count":1}}
+```
+
+The note above uses `value` 10 and `value_classification` "Extreme fear" from this response. The date in the note comes from the `status.timestamp` of the quotes response.
+
 `cmc-bridge live --save receipts/now.json` makes the three calls again and saves the raw responses next to the note.
 
 ### How to try it
