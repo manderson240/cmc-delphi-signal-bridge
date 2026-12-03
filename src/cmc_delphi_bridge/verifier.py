@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Any
 
 from cmc_delphi_bridge.client import COIN_IDS, ENDPOINTS
@@ -14,6 +15,23 @@ DEFAULT_LINKS = [
     "https://coinmarketcap.com/currencies/bitcoin/",
     "https://coinmarketcap.com/charts/fear-and-greed-index/",
 ]
+
+
+ASSET_WORDS = {
+    "BTC": r"\b(btc|bitcoin)\b",
+    "ETH": r"\b(eth|ether|ethereum)\b",
+    "SOL": r"\b(sol|solana)\b",
+}
+
+
+def asset_from_question(question: str) -> str:
+    """Return the one coin a question names. Refuse when it names none or several."""
+    found = [a for a, pat in ASSET_WORDS.items() if re.search(pat, question, re.I)]
+    if not found:
+        raise ValueError("pass asset: the question names none of BTC, ETH, SOL")
+    if len(found) > 1:
+        raise ValueError(f"pass asset: the question names {' and '.join(found)}")
+    return found[0]
 
 
 def usd_quote(quotes_response: dict[str, Any], symbol: str) -> dict[str, Any]:
@@ -99,7 +117,7 @@ def build_evidence(
     question: str,
     side: str,
     yes_means: str = "up",
-    asset: str = "BTC",
+    asset: str | None = None,
     links: list[str] | None = None,
 ) -> dict[str, Any]:
     """Build the note, links and digest for one prediction market side."""
@@ -110,7 +128,7 @@ def build_evidence(
     if yes_means not in {"up", "down"}:
         raise ValueError("yes_means must be up or down")
 
-    m = evaluate_regime(bundle, asset)
+    m = evaluate_regime(bundle, asset or asset_from_question(question))
     as_of = bundle["quotes"]["status"]["timestamp"]
     note = (
         f"As of {as_of}, CoinMarketCap shows {m['asset']} at ${m['asset_price_usd']:,.2f} "

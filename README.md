@@ -55,7 +55,7 @@ The digest is `sha256` of the canonical JSON (sorted keys, no spaces) of `{"resp
 ```bash
 uv sync
 uv run cmc-bridge demo                                  # offline, from the captured responses
-uv run cmc-bridge demo --asset ETH --question "Will ETH close the week higher than it opened?"   # ETH or SOL: its own price, move and market cap
+uv run cmc-bridge demo --question "Will ETH close the week higher than it opened?"   # reads ETH from the question, with its own price, move and market cap
 uv run cmc-bridge demo --question "Will BTC fall below $55,000 this week?" --side NO --yes-means down
 uv run cmc-bridge live --save receipts/now.json         # three live calls, saves responses and note
 uv run cmc-bridge mcp                                   # stdio MCP server
@@ -63,7 +63,7 @@ uv run cmc-bridge mcp                                   # stdio MCP server
 
 For `live`, put a free key in `.env` (`cp .env.example .env`, then set `CMC_API_KEY`). The keyless routes work for a few calls and then return HTTP 429 with error 1022.
 
-The MCP server has two tools. `cmc_market_regime` returns the numbers and the label. `cmc_evidence_note` takes `market_address`, `question`, `side` and optional `yes_means` and `asset` (BTC, ETH or SOL, default BTC). Both take `offline: true` to use the captured responses.
+The MCP server has two tools. `cmc_market_regime` returns the numbers and the label. `cmc_evidence_note` takes `market_address`, `question`, `side` and optional `yes_means` and `asset` (BTC, ETH or SOL). Without `asset` it reads the coin from the question, and refuses when the question names none or more than one. Both take `offline: true` to use the captured responses.
 
 ```json
 {"mcpServers": {"cmc-bridge": {"command": "uv", "args": ["run", "--directory", "/path/to/cmc-delphi-signal-bridge", "cmc-bridge", "mcp"]}}}
@@ -78,10 +78,10 @@ The MCP server has two tools. `cmc_market_regime` returns the numbers and the la
 ## Tests
 
 ```bash
-uv run pytest -q    # 38 tests, no network
+uv run pytest -q    # 41 tests, no network
 ```
 
-They cover the regime thresholds on both sides of each boundary, every regime, side and direction combination (risk on and risk off with YES and NO, each for up and down questions, plus mixed), ETH and SOL notes that use their own captured quote, an unknown asset being rejected, picking BTC by id when another coin shares the ticker, a Fear and Greed value of 0, the digest changing when any one of the three responses changes, even in a field the note does not use, a missing Fear and Greed value raising an error instead of being guessed, keyless versus keyed URLs and headers, the CLI, and the MCP server over stdio. I also mutation-tested the verifier: each of eight deliberate bugs (threshold off by one, `and` swapped for `or`, a verdict that always says supports, the side flip removed, selecting by ticker, a digest without the responses, `or 50` or a `.get(..., 50)` default on the index read) makes at least one test fail.
+They cover the regime thresholds on both sides of each boundary, every regime, side and direction combination (risk on and risk off with YES and NO, each for up and down questions, plus mixed), ETH and SOL notes that use their own captured quote, an unknown asset being rejected, the asset read from the question and a question naming no coin or two coins refused, picking BTC by id when another coin shares the ticker, a Fear and Greed value of 0, the digest changing when any one of the three responses changes, even in a field the note does not use, a missing Fear and Greed value raising an error instead of being guessed, keyless versus keyed URLs and headers, the CLI, and the MCP server over stdio. I also mutation-tested the verifier: each of eight deliberate bugs (threshold off by one, `and` swapped for `or`, a verdict that always says supports, the side flip removed, selecting by ticker, a digest without the responses, `or 50` or a `.get(..., 50)` default on the index read) makes at least one test fail.
 
 ## Hackathon deliverables
 
@@ -94,14 +94,14 @@ They cover the regime thresholds on both sides of each boundary, every regime, s
 ## Limits
 
 - The regime rule is two thresholds, not a model. It is meant to be read and argued with, not trusted blindly.
-- The note covers BTC, ETH and SOL, chosen with `--asset` or the `asset` argument. It does not read the asset from the question text.
+- The note covers BTC, ETH and SOL. It reads the coin from the question by name or ticker, and needs `--asset` when the question names none or several.
 - The tool builds the note. It does not post it to any market.
 
 API notes, including what got in the way: [docs/cmc_api_feedback.md](docs/cmc_api_feedback.md).
 
 ## Future roadmap
 
-Pick the asset from the question text instead of an argument, and add more coins by adding their CMC ids.
+Add more coins by adding their CMC ids, and read whether YES needs prices up or down from the question too.
 
 ## License
 

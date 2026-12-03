@@ -45,7 +45,7 @@ TOOLS: list[dict[str, Any]] = [
                 "asset": {
                     "type": "string",
                     "enum": ["BTC", "ETH", "SOL"],
-                    "default": "BTC",
+                    "description": "Leave out to read the coin from the question",
                 },
                 **_SOURCE,
             },
@@ -118,7 +118,7 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
                 args["question"],
                 args["side"],
                 args.get("yes_means", "up"),
-                args.get("asset", "BTC"),
+                args.get("asset"),
             )
             return _result(req_id, ev)
     except (CMCError, KeyError, ValueError) as exc:

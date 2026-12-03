@@ -257,6 +257,7 @@ def test_mcp_initialize_list_and_call() -> None:
                 "market_address": MARKET,
                 "question": "q",
                 "side": "YES",
+                "asset": "BTC",
                 "offline": True,
             },
         },
@@ -326,3 +327,15 @@ def test_asset_changes_the_digest() -> None:
 def test_unknown_asset_rejected() -> None:
     with pytest.raises(ValueError, match="asset must be one of"):
         build_evidence(load_sample_bundle(), MARKET, "q", "YES", asset="DOGE")
+
+
+def test_asset_comes_from_the_question_when_left_out() -> None:
+    sample = load_sample_bundle()
+    ev = build_evidence(sample, MARKET, "Will Solana close the week higher?", "YES")
+    assert ev["metrics"]["asset"] == "SOL"
+
+
+@pytest.mark.parametrize("question", ["Will the market rally?", "Will ETH outperform BTC?"])
+def test_a_question_naming_no_coin_or_two_coins_needs_an_asset(question: str) -> None:
+    with pytest.raises(ValueError, match="pass asset"):
+        build_evidence(load_sample_bundle(), MARKET, question, "YES")

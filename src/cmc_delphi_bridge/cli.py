@@ -35,7 +35,9 @@ def build_parser() -> argparse.ArgumentParser:
             "--question", default="Will BTC close the week higher than it opened?"
         )
         cmd.add_argument("--side", default="YES", choices=["YES", "NO"])
-        cmd.add_argument("--asset", default="BTC", choices=["BTC", "ETH", "SOL"])
+        cmd.add_argument(
+            "--asset", choices=["BTC", "ETH", "SOL"], help="default: read from the question"
+        )
         cmd.add_argument("--yes-means", default="up", choices=["up", "down"])
     sub.choices["live"].add_argument(
         "--save",
@@ -58,9 +60,13 @@ def main(argv: list[str] | None = None) -> int:
         except CMCError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
-    evidence = build_evidence(
-        bundle, args.market, args.question, args.side, args.yes_means, args.asset
-    )
+    try:
+        evidence = build_evidence(
+            bundle, args.market, args.question, args.side, args.yes_means, args.asset
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     print(json.dumps(evidence, indent=2))
     if args.command == "live" and args.save:
         out = Path(args.save)

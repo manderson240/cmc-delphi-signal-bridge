@@ -44,7 +44,7 @@ Forecasting agents often justify a position with something like "sentiment looks
 
 ### What it adds over a plain API call
 
-A single quotes call gives a price. It does not say what that price means for one side of one question. The tool joins three endpoints, picks the coin by id so a ticker clash cannot slip in, turns the numbers into a verdict for the side and direction the agent holds, and hashes the raw responses so a forecaster can check the note was not edited. An agent gets one dated paragraph it can cite, through MCP, instead of three JSON blobs to interpret.
+A single quotes call gives a price. It does not say what that price means for one side of one question. The tool joins three endpoints, reads which coin the question is about, fetches it by id so a ticker clash cannot slip in, turns the numbers into a verdict for the side and direction the agent holds, and hashes the raw responses so a forecaster can check the note was not edited. An agent gets one dated paragraph it can cite, through MCP, instead of three JSON blobs to interpret.
 
 ### How it works
 
@@ -66,7 +66,7 @@ The repo ships three unedited keyless responses captured on 2026-11-26 at 05:20 
 
 ### How to try it
 
-`uv sync`, then `uv run cmc-bridge demo` with no key and no network. `uv run cmc-bridge live` calls the API (keyless works for a few calls, a free key in `.env` removes the limit). `uv run cmc-bridge mcp` starts the MCP server with two tools, `cmc_market_regime` and `cmc_evidence_note`. There are 38 tests that run offline, and the verifier is mutation-tested.
+`uv sync`, then `uv run cmc-bridge demo` with no key and no network. `uv run cmc-bridge live` calls the API (keyless works for a few calls, a free key in `.env` removes the limit). `uv run cmc-bridge mcp` starts the MCP server with two tools, `cmc_market_regime` and `cmc_evidence_note`. There are 41 tests that run offline, and the verifier is mutation-tested.
 
 ### What the API enabled and where it got in the way
 
@@ -78,8 +78,8 @@ Python 3.11 standard library only: `urllib` for HTTP, `hashlib` for the digest, 
 
 ### Limits
 
-The regime rule is two thresholds, meant to be readable rather than clever. The note covers BTC, ETH and SOL, chosen by an argument rather than read from the question. The tool writes the note but does not post it anywhere.
+The regime rule is two thresholds, meant to be readable rather than clever. The note covers BTC, ETH and SOL, read from the question, and needs an asset argument when the question names none or several. The tool writes the note but does not post it anywhere.
 
 ### Future roadmap
 
-Pick the asset from the question text instead of an argument, and add more coins by adding their CMC ids.
+Add more coins by adding their CMC ids, and read whether YES needs prices up or down from the question too.
