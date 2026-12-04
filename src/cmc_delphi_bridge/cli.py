@@ -8,13 +8,13 @@ import sys
 from pathlib import Path
 
 from cmc_delphi_bridge.client import (
-    CMCClient,
     CMCError,
     load_api_key,
     load_sample_bundle,
 )
+from cmc_delphi_bridge.cmc_mcp import fetch_live
 from cmc_delphi_bridge.mcp_server import serve_stdio
-from cmc_delphi_bridge.verifier import build_evidence
+from cmc_delphi_bridge.verifier import asset_from_question, build_evidence
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,9 +36,16 @@ def build_parser() -> argparse.ArgumentParser:
         )
         cmd.add_argument("--side", default="YES", choices=["YES", "NO"])
         cmd.add_argument(
-            "--asset", choices=["BTC", "ETH", "SOL"], help="default: read from the question"
+            "--asset",
+            choices=["BTC", "ETH", "SOL"],
+            help="default: read from the question",
         )
         cmd.add_argument("--yes-means", default="up", choices=["up", "down"])
+        cmd.add_argument(
+            "--context",
+            action="store_true",
+            help="Add trend, RSI, top narrative and next catalyst from CMC's MCP server",
+        )
     sub.choices["live"].add_argument(
         "--save",
         metavar="PATH",
@@ -52,14 +59,19 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "mcp":
         return serve_stdio()
-    if args.command == "demo":
-        bundle = load_sample_bundle()
-    else:
-        try:
-            bundle = CMCClient(api_key=load_api_key()).fetch_bundle()
-        except CMCError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 2
+    try:
+        asset = args.asset or asset_from_question(args.question)
+        bundle = (
+            load_sample_bundle(args.context)
+            if args.command == "demo"
+            else fetch_live(load_api_key(), asset, args.context)
+        )
+    except CMCError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     try:
         evidence = build_evidence(
             bundle, args.market, args.question, args.side, args.yes_means, args.asset

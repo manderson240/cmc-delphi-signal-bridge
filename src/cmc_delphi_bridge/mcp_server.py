@@ -12,13 +12,25 @@ from cmc_delphi_bridge.client import (
     load_api_key,
     load_sample_bundle,
 )
-from cmc_delphi_bridge.verifier import build_evidence, evaluate_regime
+from cmc_delphi_bridge.cmc_mcp import fetch_live
+from cmc_delphi_bridge.verifier import (
+    asset_from_question,
+    build_evidence,
+    evaluate_regime,
+)
 
 _SOURCE = {
     "offline": {
         "type": "boolean",
         "default": False,
         "description": "Use the captured sample responses",
+    }
+}
+_CONTEXT = {
+    "context": {
+        "type": "boolean",
+        "default": False,
+        "description": "Add trend, RSI, top narrative and next catalyst from CMC's MCP server",
     }
 }
 
@@ -48,6 +60,7 @@ TOOLS: list[dict[str, Any]] = [
                     "description": "Leave out to read the coin from the question",
                 },
                 **_SOURCE,
+                **_CONTEXT,
             },
             "required": ["market_address", "question", "side"],
         },
@@ -55,12 +68,14 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
-def _bundle(offline: bool) -> dict[str, Any]:
-    return (
-        load_sample_bundle()
-        if offline
-        else CMCClient(api_key=load_api_key()).fetch_bundle()
-    )
+def _bundle(
+    offline: bool, asset: str | None = None, context: bool = False
+) -> dict[str, Any]:
+    if offline:
+        return load_sample_bundle(context)
+    if context and asset:
+        return fetch_live(load_api_key(), asset, True)
+    return CMCClient(api_key=load_api_key()).fetch_bundle()
 
 
 def _result(req_id: Any, payload: dict[str, Any]) -> dict[str, Any]:
@@ -102,8 +117,9 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
     params = req.get("params") or {}
     name, args = params.get("name"), params.get("arguments") or {}
     try:
-        bundle = _bundle(bool(args.get("offline", False)))
+        offline = bool(args.get("offline", False))
         if name == "cmc_market_regime":
+            bundle = _bundle(offline)
             return _result(
                 req_id,
                 {
@@ -112,6 +128,9 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
                 },
             )
         if name == "cmc_evidence_note":
+            context = bool(args.get("context", False))
+            asset = args.get("asset") or asset_from_question(args["question"])
+            bundle = _bundle(offline, asset, context)
             ev = build_evidence(
                 bundle,
                 args["market_address"],

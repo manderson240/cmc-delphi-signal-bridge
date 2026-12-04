@@ -13,9 +13,9 @@ This is the text I paste into the DoraHacks build form, kept in the repo so it s
 CMC Delphi Signal Bridge
 ```
 
-### Brief description (112 characters)
+### Brief description (121 characters)
 ```text
-Turns three live CoinMarketCap endpoints into a dated, hashed evidence note for one side of a prediction market.
+Turns live CoinMarketCap data and CMC MCP context into a dated, hashed evidence note for one side of a prediction market.
 ```
 
 ### Tags
@@ -54,6 +54,8 @@ It calls three CoinMarketCap endpoints:
 - `GET /v1/global-metrics/quotes/latest` for BTC dominance and the total market cap change against yesterday
 - `GET /v3/fear-and-greed/latest` for the index and its label
 
+With `--context` it also calls three tools on CMC's hosted MCP server (`https://mcp.coinmarketcap.com/mcp`, same free key): `get_crypto_technical_analysis` for the 30 day average and 14 day RSI of the coin, `trending_crypto_narratives` for the top narrative, and `get_upcoming_macro_events` for the nearest dated catalyst within 14 days. That context goes into the note and the hash but never changes the verdict.
+
 It labels the market risk on (Fear and Greed 60 or more and market cap up), risk off (35 or less and market cap down) or mixed. Given a question, a side and whether YES needs prices up or down, it writes one paragraph saying whether that regime supports, cuts against or is neutral for the side. The output includes a SHA-256 over the three raw responses, the market address, the side and the note, which anyone can recompute.
 
 ### Verification
@@ -72,13 +74,15 @@ The note above uses `value` 10 and `value_classification` "Extreme fear" from th
 
 `cmc-bridge live --save receipts/now.json` makes the three calls again and saves the raw responses next to the note.
 
+A keyed capture from 2026-12-04 at 15:19 UTC, with the MCP context, is in `src/cmc_delphi_bridge/samples/keyed_20261204/` (the key is not stored). `uv run cmc-bridge demo --context` turns it into a risk off note for BTC that adds: "BTC is below its 30 day average of $65,360.62 with a 14 day RSI of 18.18, the top trending narrative is Layer 1 (-1.91% over 24h), and the nearest dated catalyst in CMC news within 14 days is "Federal Reserve FOMC Meeting (December 8-9, 2026)" on 2026-12-08." Its digest is `9ae771962dae04b319918eafc32f10feacd8b2053d9ffe2914c2b21678c4a2ff`.
+
 ### How to try it
 
-`uv sync`, then `uv run cmc-bridge demo` with no key and no network. `uv run cmc-bridge live` calls the API (keyless works for a few calls, a free key in `.env` removes the limit). `uv run cmc-bridge mcp` starts the MCP server with two tools, `cmc_market_regime` and `cmc_evidence_note`. There are 41 tests that run offline, and the verifier is mutation-tested.
+`uv sync`, then `uv run cmc-bridge demo` with no key and no network. `uv run cmc-bridge live` calls the API (keyless works for a few calls, a free key in `.env` removes the limit). `uv run cmc-bridge mcp` starts the MCP server with two tools, `cmc_market_regime` and `cmc_evidence_note`. `--context` adds the MCP context, and the MCP tool takes `context: true`. There are 67 tests that run offline, and the verifier is mutation-tested.
 
 ### What the API enabled and where it got in the way
 
-CMC's own `status.timestamp` dates every note, and `total_market_cap_yesterday_percentage_change` saves keeping history. What got in the way: `symbol=BTC` returns 14 different coins, so I request by id. v1 and v3 responses have different shapes. The v1 quotes route I started on is deprecated. The keyless limit returns HTTP 429 (error 1022) with no reset time. Details are in `docs/cmc_api_feedback.md`.
+CMC's own `status.timestamp` dates every note, and `total_market_cap_yesterday_percentage_change` saves keeping history. What got in the way: `symbol=BTC` returns 14 different coins, so I request by id. v1 and v3 responses have different shapes. The v1 quotes route I started on is deprecated. The keyless limit returns HTTP 429 (error 1022) with no reset time. The MCP server gave me trending data the free REST plan does not, but the macro tool cannot be filtered and its dates are display text. Details are in `docs/cmc_api_feedback.md`.
 
 ### Tech
 

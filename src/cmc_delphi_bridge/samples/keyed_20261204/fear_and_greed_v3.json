@@ -1,0 +1,14 @@
+{
+  "data": {
+    "value": 4,
+    "update_time": "2026-12-04T15:08:10.020Z",
+    "value_classification": "Extreme fear"
+  },
+  "status": {
+    "timestamp": "2026-12-04T15:19:34.253Z",
+    "error_code": "0",
+    "error_message": "",
+    "elapsed": 4,
+    "credit_count": 1
+  }
+}

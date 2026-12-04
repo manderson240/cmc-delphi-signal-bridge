@@ -28,6 +28,7 @@ SAMPLE_FILES = {
     "global_metrics": "global_metrics_v1.json",
     "fear_and_greed": "fear_and_greed_v3.json",
 }
+CONTEXT_SAMPLE_DIR = "keyed_20261204"
 
 
 class CMCError(RuntimeError):
@@ -97,9 +98,19 @@ class CMCClient:
         }
 
 
-def load_sample_bundle() -> dict[str, Any]:
-    """Real keyless responses captured on 2026-11-26, for offline runs and tests."""
+def load_sample_bundle(context: bool = False) -> dict[str, Any]:
+    """Real captured responses for offline runs and tests.
+
+    Without context: the three keyless responses from 2026-11-26.
+    With context: a keyed capture from 2026-12-04 of the same three endpoints plus the
+    three CMC MCP tool results for BTC, all taken within the same minute.
+    """
+    folder = SAMPLES_DIR / CONTEXT_SAMPLE_DIR if context else SAMPLES_DIR
     bundle: dict[str, Any] = {"source": "sample"}
     for name, filename in SAMPLE_FILES.items():
-        bundle[name] = json.loads((SAMPLES_DIR / filename).read_text(encoding="utf-8"))
+        bundle[name] = json.loads((folder / filename).read_text(encoding="utf-8"))
+    if context:
+        bundle["context"] = json.loads(
+            (folder / "mcp_context.json").read_text(encoding="utf-8")
+        )
     return bundle

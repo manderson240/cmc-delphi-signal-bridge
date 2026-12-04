@@ -4,13 +4,15 @@ A small tool that turns live CoinMarketCap data into a dated evidence note for o
 
 The name comes from the oracle at Delphi. The tool does not connect to or post on any particular market.
 
+With `--context` it also asks CoinMarketCap's own hosted MCP server for three things the REST note lacks: where the coin sits against its 30 day average and its 14 day RSI, the top trending narrative, and the nearest dated catalyst in CMC news. That context is added to the note and the hash but never changes the verdict.
+
 It runs as a CLI or as a stdio MCP server, so an agent can call it as a tool. It uses only the Python standard library.
 
 I built it because forecasting agents tend to write notes like "the market looks bullish" with no date and no numbers. A note that names its source, its timestamp and the exact figures, and can be traced back to the bytes it came from, is much easier to trust or argue with.
 
 ![Architecture](https://raw.githubusercontent.com/manderson240/cmc-delphi-signal-bridge/main/docs/architecture_diagram.png)
 
-Demo video (143 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw.githubusercontent.com/manderson240/cmc-delphi-signal-bridge/main/docs/cmc_bridge_demo.mp4). Every code panel in it is cut from the current source and every terminal panel is real output from the captured responses.
+Demo video (143 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw.githubusercontent.com/manderson240/cmc-delphi-signal-bridge/main/docs/cmc_bridge_demo.mp4). I recorded it before adding `--context`, so it shows the REST note only. Its code panels were cut from the source as it was then, and every terminal panel is real output from the captured responses.
 
 ## CoinMarketCap endpoints
 
@@ -25,6 +27,16 @@ Three calls per note, one credit each:
 With `CMC_API_KEY` set, the client calls `https://pro-api.coinmarketcap.com` with the `X-CMC_PRO_API_KEY` header. Without a key it calls the same routes under `/public-api`, which CMC serves anonymously with a low rate limit.
 
 Coins are requested by CMC id, not by ticker. Asking for `symbol=BTC` returns 14 different coins that use that ticker.
+
+With `--context`, three more calls go to CMC's hosted MCP server at `https://mcp.coinmarketcap.com/mcp` (HTTP, header `X-CMC-MCP-API-KEY`, the same free key):
+
+| MCP tool | What I use from it |
+|---|---|
+| `get_crypto_technical_analysis` with `id` | the 30 day simple moving average and the 14 day RSI of the coin |
+| `trending_crypto_narratives` | the narrative ranked first and its 24h market cap change |
+| `get_upcoming_macro_events` | the nearest event dated within 14 days of the quote timestamp |
+
+Trending data is not on the free REST plan, but the MCP tool returned it with a free key. The macro list is news derived, unsorted and has display dates such as "9 December 2026", so I parse the date, drop rows outside the window and take the nearest.
 
 ## Real responses in the repo
 
@@ -41,6 +53,19 @@ Index at 10 (Extreme fear). I read that as a mixed market, which is neutral for 
 
 Fear at 10 points down and a market cap up 2.56% point up, so the rule calls it mixed.
 
+`src/cmc_delphi_bridge/samples/keyed_20261204/` holds a keyed capture from 2026-12-04 at 15:19 UTC: the same three REST responses and the three MCP tool results for BTC, taken in one run of `live --context`. The key itself is not in any file. `uv run cmc-bridge demo --context` gives:
+
+```
+As of 2026-12-04T15:19:33.871Z, CoinMarketCap shows BTC at $51,206.03 (-4.69% over 24h, market cap $1,030.26B),
+BTC dominance at 56.10%, total market cap -3.43% against yesterday, and the Fear and Greed Index at 4 (Extreme fear).
+I read that as a risk off market, which cuts against YES on "Will BTC close the week higher than it opened?".
+CMC's MCP server adds context that does not change that reading: BTC is below its 30 day average of $65,360.62
+with a 14 day RSI of 18.18, the top trending narrative is Layer 1 (-1.91% over 24h), and the nearest dated catalyst
+in CMC news within 14 days is "Federal Reserve FOMC Meeting (December 8-9, 2026)" on 2026-12-08.
+
+9ae771962dae04b319918eafc32f10feacd8b2053d9ffe2914c2b21678c4a2ff
+```
+
 ## How it works
 
 - Risk on: Fear and Greed at 60 or more and total market cap up on the day.
@@ -48,7 +73,7 @@ Fear at 10 points down and a market cap up 2.56% point up, so the rule calls it 
 - Anything else is mixed.
 - `--yes-means up` (the default) says a YES outcome needs prices to rise. Use `--yes-means down` for questions like "Will BTC fall below X?". Risk on supports the side that needs prices up, risk off supports the side that needs them down, and mixed is neutral for both.
 
-The digest is `sha256` of the canonical JSON (sorted keys, no spaces) of `{"responses": {quotes, global_metrics, fear_and_greed}, "market_address", "side", "note"}`. `evidence_digest()` recomputes it.
+The digest is `sha256` of the canonical JSON (sorted keys, no spaces) of `{"responses": {quotes, global_metrics, fear_and_greed}, "market_address", "side", "note"}`. With `--context`, `responses` also holds `mcp_context`, the asset and the three tool results as the exact text CMC returned. `evidence_digest()` recomputes it.
 
 ## Quickstart
 
@@ -57,13 +82,15 @@ uv sync
 uv run cmc-bridge demo                                  # offline, from the captured responses
 uv run cmc-bridge demo --question "Will ETH close the week higher than it opened?"   # reads ETH from the question, with its own price, move and market cap
 uv run cmc-bridge demo --question "Will BTC fall below $55,000 this week?" --side NO --yes-means down
+uv run cmc-bridge demo --context                        # offline, from the keyed capture with MCP context
 uv run cmc-bridge live --save receipts/now.json         # three live calls, saves responses and note
+uv run cmc-bridge live --context                        # plus three calls to CMC's MCP server (needs a key)
 uv run cmc-bridge mcp                                   # stdio MCP server
 ```
 
 For `live`, put a free key in `.env` (`cp .env.example .env`, then set `CMC_API_KEY`). The keyless routes work for a few calls and then return HTTP 429 with error 1022.
 
-The MCP server has two tools. `cmc_market_regime` returns the numbers and the label. `cmc_evidence_note` takes `market_address`, `question`, `side` and optional `yes_means` and `asset` (BTC, ETH or SOL). Without `asset` it reads the coin from the question, and refuses when the question names none or more than one. Both take `offline: true` to use the captured responses.
+The MCP server has two tools. `cmc_market_regime` returns the numbers and the label. `cmc_evidence_note` takes `market_address`, `question`, `side` and optional `yes_means` and `asset` (BTC, ETH or SOL). Without `asset` it reads the coin from the question, and refuses when the question names none or more than one. Both take `offline: true` to use the captured responses. `cmc_evidence_note` also takes `context: true` to add the MCP context.
 
 ```json
 {"mcpServers": {"cmc-bridge": {"command": "uv", "args": ["run", "--directory", "/path/to/cmc-delphi-signal-bridge", "cmc-bridge", "mcp"]}}}
@@ -73,15 +100,15 @@ The MCP server has two tools. `cmc_market_regime` returns the numbers and the la
 
 | Variable | Read by | Required |
 |---|---|---|
-| `CMC_API_KEY` | `load_api_key()` in `client.py`, from the environment or a local `.env` | No. Without it the client uses the keyless `/public-api` routes, which are rate limited. The offline `demo` and the tests never need it. |
+| `CMC_API_KEY` | `load_api_key()` in `client.py`, from the environment or a local `.env` | No. Without it the client uses the keyless `/public-api` routes, which are rate limited. `--context` needs it, because CMC's MCP server has no keyless access. The offline `demo` and the tests never need it. |
 
 ## Tests
 
 ```bash
-uv run pytest -q    # 41 tests, no network
+uv run pytest -q    # 67 tests, no network
 ```
 
-They cover the regime thresholds on both sides of each boundary, every regime, side and direction combination (risk on and risk off with YES and NO, each for up and down questions, plus mixed), ETH and SOL notes that use their own captured quote, an unknown asset being rejected, the asset read from the question and a question naming no coin or two coins refused, picking BTC by id when another coin shares the ticker, a Fear and Greed value of 0, the digest changing when any one of the three responses changes, even in a field the note does not use, a missing Fear and Greed value raising an error instead of being guessed, keyless versus keyed URLs and headers, the CLI, and the MCP server over stdio. I also mutation-tested the verifier: each of eight deliberate bugs (threshold off by one, `and` swapped for `or`, a verdict that always says supports, the side flip removed, selecting by ticker, a digest without the responses, `or 50` or a `.get(..., 50)` default on the index read) makes at least one test fail.
+They cover the regime thresholds on both sides of each boundary, every regime, side and direction combination (risk on and risk off with YES and NO, each for up and down questions, plus mixed), ETH and SOL notes that use their own captured quote, an unknown asset being rejected, the asset read from the question and a question naming no coin or two coins refused, picking BTC by id when another coin shares the ticker, a Fear and Greed value of 0, the digest changing when any one of the three responses changes, even in a field the note does not use, a missing Fear and Greed value raising an error instead of being guessed, keyless versus keyed URLs and headers, the CLI, and the MCP server over stdio. For the MCP context they check the numbers read from the keyed capture, that context never changes the regime or verdict, that the digest changes when a tool result changes while the plain digest stays as before, that context for one coin is refused for a note on another, that the catalyst window skips past, far and undated rows, the key header and session id sent to CMC's server, a tool error surfacing as an error, malformed MCP content (empty rows, null fields, a non JSON reply) giving a clean error instead of a traceback, common date spellings, a notification arriving ahead of the reply, and no REST credits being spent when `--context` has no key. I also mutation-tested the verifier: each of eight deliberate bugs (threshold off by one, `and` swapped for `or`, a verdict that always says supports, the side flip removed, selecting by ticker, a digest without the responses, `or 50` or a `.get(..., 50)` default on the index read) makes at least one test fail.
 
 ## Hackathon deliverables
 
@@ -96,6 +123,7 @@ They cover the regime thresholds on both sides of each boundary, every regime, s
 - The regime rule is two thresholds, not a model. It is meant to be read and argued with, not trusted blindly.
 - The note covers BTC, ETH and SOL. It reads the coin from the question by name or ticker, and needs `--asset` when the question names none or several.
 - The tool builds the note. It does not post it to any market.
+- The macro catalyst comes from news text, so a dated forecast in an article can show up as an event. CMC's tool description says the same. The note calls it a catalyst in CMC news, not a scheduled event.
 
 API notes, including what got in the way: [docs/cmc_api_feedback.md](docs/cmc_api_feedback.md).
 

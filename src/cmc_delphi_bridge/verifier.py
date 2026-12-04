@@ -5,9 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from datetime import date, datetime
 from typing import Any
 
 from cmc_delphi_bridge.client import COIN_IDS, ENDPOINTS
+from cmc_delphi_bridge.cmc_mcp import CONTEXT_TOOLS, MCP_URL
 
 RESPONSE_KEYS = ("quotes", "global_metrics", "fear_and_greed")
 
@@ -26,7 +28,9 @@ ASSET_WORDS = {
 
 def asset_from_question(question: str) -> str:
     """Return the one coin a question names. Refuse when it names none or several."""
-    found = [a for a, pat in ASSET_WORDS.items() if re.search(pat, question, re.I)]
+    found = [
+        a for a, pat in ASSET_WORDS.items() if re.search(pat, question, re.IGNORECASE)
+    ]
     if not found:
         raise ValueError("pass asset: the question names none of BTC, ETH, SOL")
     if len(found) > 1:
@@ -95,12 +99,97 @@ def verdict(regime: str, side: str, yes_means: str) -> str:
     return "supports" if side_wants == regime_points else "cuts against"
 
 
+CATALYST_WINDOW_DAYS = 14
+
+
+def _event_date(text: str) -> date | None:
+    """CMC gives eventDate as display text such as "9 December 2026", sometimes with a time after it."""
+    words = " ".join(str(text).replace(",", " ").split()[:3])
+    for fmt in ("%d %B %Y", "%d %b %Y", "%B %d %Y", "%b %d %Y"):
+        try:
+            return datetime.strptime(words, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _read_context(context: dict[str, Any], as_of: str, price: float) -> dict[str, Any]:
+    tools = context["tools"]
+    ta = json.loads(tools["get_crypto_technical_analysis"])
+    sma30 = float(
+        str(ta["moving_averages"]["simple_moving_average_30_day"]).replace(",", "")
+    )
+    rsi14 = float(ta["rsi"]["rsi14"])
+    top = json.loads(tools["trending_crypto_narratives"])["categoryList"]
+    head = top["headers"]
+    rank = head.index("trendingRank")
+    first = dict(zip(head, min(top["rows"], key=lambda r: int(r[rank]))))
+    change = str(first["marketCapChangePercentage24h"])
+    today = date.fromisoformat(as_of[:10])
+    events = json.loads(tools["get_upcoming_macro_events"])["upcomingEventNews"]
+    eh = events["headers"]
+    dated = []
+    for row in events["rows"]:
+        r = dict(zip(eh, row))
+        d = _event_date(r.get("eventDate") or "")
+        title = str(r.get("title") or "").strip()
+        if d and title and 0 <= (d - today).days <= CATALYST_WINDOW_DAYS:
+            dated.append((d, title))
+    catalyst = min(dated) if dated else None
+    return {
+        "context_asset": context["asset"],
+        "sma30_usd": round(sma30, 2),
+        "price_vs_sma30": "above"
+        if price > sma30
+        else ("below" if price < sma30 else "at"),
+        "rsi14": round(rsi14, 2),
+        "top_narrative": str(first["categoryName"]),
+        "top_narrative_change_24h": change
+        if change.endswith("%")
+        else f"{float(change):+.2f}%",
+        "next_catalyst": catalyst[1] if catalyst else None,
+        "next_catalyst_date": catalyst[0].isoformat() if catalyst else None,
+    }
+
+
+def read_context(context: dict[str, Any], as_of: str, price: float) -> dict[str, Any]:
+    """Read the three MCP tool results: trend against the 30 day average, RSI, narrative, catalyst.
+
+    Any response that is not in the shape CMC documented becomes a ValueError, never a traceback.
+    """
+    try:
+        return _read_context(context, as_of, price)
+    except (KeyError, IndexError, TypeError, AttributeError, ValueError) as exc:
+        raise ValueError(
+            f"CMC MCP context was not in the expected shape: {exc!r}"
+        ) from exc
+
+
+def context_sentence(c: dict[str, Any]) -> str:
+    """One sentence of context. It is reported next to the regime and never changes it."""
+    catalyst = (
+        f"the nearest dated catalyst in CMC news within {CATALYST_WINDOW_DAYS} days is "
+        f'"{c["next_catalyst"]}" on {c["next_catalyst_date"]}'
+        if c["next_catalyst"]
+        else f"CMC news lists no dated catalyst within {CATALYST_WINDOW_DAYS} days"
+    )
+    return (
+        f" CMC's MCP server adds context that does not change that reading: {c['context_asset']} "
+        f"is {c['price_vs_sma30']} its 30 day average of ${c['sma30_usd']:,.2f} with a 14 day RSI of "
+        f"{c['rsi14']:.2f}, the top trending narrative is {c['top_narrative']} "
+        f"({c['top_narrative_change_24h']} over 24h), and {catalyst}."
+    )
+
+
 def evidence_digest(
     bundle: dict[str, Any], market_address: str, side: str, note: str
 ) -> str:
     """SHA-256 over the raw responses plus the market, side and note. Anyone holding them can recompute it."""
+    responses = {k: bundle[k] for k in RESPONSE_KEYS}
+    if bundle.get("context"):
+        responses["mcp_context"] = bundle["context"]
     payload = {
-        "responses": {k: bundle[k] for k in RESPONSE_KEYS},
+        "responses": responses,
         "market_address": market_address,
         "side": side,
         "note": note,
@@ -138,15 +227,27 @@ def build_evidence(
         f"I read that as a {m['regime'].replace('_', ' ')} market, which "
         f'{verdict(m["regime"], side, yes_means)} {side} on "{question}".'
     )
+    context = None
+    if bundle.get("context"):
+        if bundle["context"]["asset"] != m["asset"]:
+            raise ValueError(
+                f"the MCP context is for {bundle['context']['asset']}, the note is about {m['asset']}"
+            )
+        context = read_context(bundle["context"], as_of, m["asset_price_usd"])
+        note += context_sentence(context)
     links = links or list(DEFAULT_LINKS)
+    endpoints = list(ENDPOINTS.values())
+    if context:
+        endpoints += [f"{MCP_URL} {t}" for t in CONTEXT_TOOLS]
     return {
         "market_address": market_address,
         "side": side,
         "note": note,
         "links": links,
         "metrics": m,
+        "context": context,
         "as_of": as_of,
         "source": bundle.get("source", "unknown"),
-        "endpoints": list(ENDPOINTS.values()),
+        "endpoints": endpoints,
         "sha256": evidence_digest(bundle, market_address, side, note),
     }
