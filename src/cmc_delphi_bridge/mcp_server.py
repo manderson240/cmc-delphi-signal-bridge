@@ -6,6 +6,7 @@ import json
 import sys
 from typing import Any
 
+from cmc_delphi_bridge.backtest import run_backtest
 from cmc_delphi_bridge.client import (
     CMCClient,
     CMCError,
@@ -61,6 +62,11 @@ TOOLS: list[dict[str, Any]] = [
                 },
                 **_SOURCE,
                 **_CONTEXT,
+                "history": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Add how often the coin rose 7 days after days with the same label",
+                },
             },
             "required": ["market_address", "question", "side"],
         },
@@ -138,6 +144,7 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
                 args["side"],
                 args.get("yes_means", "up"),
                 args.get("asset"),
+                history=run_backtest() if args.get("history") else None,
             )
             return _result(req_id, ev)
     except (CMCError, KeyError, ValueError) as exc:

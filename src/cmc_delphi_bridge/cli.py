@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from cmc_delphi_bridge.backtest import run_backtest
 from cmc_delphi_bridge.client import (
     CMCError,
     load_api_key,
@@ -46,12 +47,21 @@ def build_parser() -> argparse.ArgumentParser:
             action="store_true",
             help="Add trend, RSI, top narrative and next catalyst from CMC's MCP server",
         )
+        cmd.add_argument(
+            "--history",
+            action="store_true",
+            help="Add how often the coin rose 7 days after days with the same label (12 months of CMC data)",
+        )
     sub.choices["live"].add_argument(
         "--save",
         metavar="PATH",
         help="Write the raw responses and the note to this JSON file",
     )
     sub.add_parser("mcp", help="Run the stdio MCP server")
+    sub.add_parser(
+        "backtest",
+        help="Score the regime label against the next 7 days (captured history)",
+    )
     return p
 
 
@@ -59,6 +69,9 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "mcp":
         return serve_stdio()
+    if args.command == "backtest":
+        print(json.dumps(run_backtest(), indent=2))
+        return 0
     try:
         asset = args.asset or asset_from_question(args.question)
         bundle = (
@@ -74,7 +87,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         evidence = build_evidence(
-            bundle, args.market, args.question, args.side, args.yes_means, args.asset
+            bundle,
+            args.market,
+            args.question,
+            args.side,
+            args.yes_means,
+            args.asset,
+            history=run_backtest() if args.history else None,
         )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)

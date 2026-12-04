@@ -208,6 +208,7 @@ def build_evidence(
     yes_means: str = "up",
     asset: str | None = None,
     links: list[str] | None = None,
+    history: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build the note, links and digest for one prediction market side."""
     side = side.strip().upper()
@@ -235,6 +236,18 @@ def build_evidence(
             )
         context = read_context(bundle["context"], as_of, m["asset_price_usd"])
         note += context_sentence(context)
+    if history:
+        from cmc_delphi_bridge.backtest import history_sentence
+
+        note += history_sentence(history, m["asset"], m["regime"])
+        history = {
+            "history_sha256": history["history_sha256"],
+            **{
+                k: history["assets"][m["asset"]][k]
+                for k in ("first_day", "last_day", "hit_rate", "base_rate", "shuffle_p")
+            },
+            "regime_days": history["assets"][m["asset"]]["by_regime"][m["regime"]],
+        }
     links = links or list(DEFAULT_LINKS)
     endpoints = list(ENDPOINTS.values())
     if context:
@@ -246,6 +259,7 @@ def build_evidence(
         "links": links,
         "metrics": m,
         "context": context,
+        "history": history,
         "as_of": as_of,
         "source": bundle.get("source", "unknown"),
         "endpoints": endpoints,

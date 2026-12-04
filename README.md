@@ -75,6 +75,20 @@ in CMC news within 14 days is "Federal Reserve FOMC Meeting (December 8-9, 2026)
 
 The digest is `sha256` of the canonical JSON (sorted keys, no spaces) of `{"responses": {quotes, global_metrics, fear_and_greed}, "market_address", "side", "note"}`. With `--context`, `responses` also holds `mcp_context`, the asset and the three tool results as the exact text CMC returned. `evidence_digest()` recomputes it.
 
+## Does the label predict anything?
+
+I wrote the test plan in `docs/backtest_prereg.md` and committed it before pulling any history. Then I applied the unchanged rule to every day of the last 12 months of CMC data (`GET /v3/cryptocurrency/quotes/historical`, `GET /v1/global-metrics/quotes/historical` and `GET /v3/fear-and-greed/historical`, all on the free plan, saved unedited in `src/cmc_delphi_bridge/samples/history_20261204/`) and checked whether each coin was higher 7 days later.
+
+| Coin | Directional calls | Right | Hit rate (95% interval) | Same label mix on a random day | Shuffled labels doing as well |
+|---|---|---|---|---|---|
+| BTC | 133 | 75 | 56.4% (47.9 to 64.5) | 53.6% | 28.6% of 10,000 |
+| ETH | 133 | 72 | 54.1% (45.7 to 62.4) | 53.6% | 49.5% |
+| SOL | 133 | 73 | 54.9% (46.4 to 63.1) | 53.6% | 41.9% |
+
+Days run from 2025-12-07 to 2026-11-27 (356 days with a price 7 days later). Neighbouring 7 day windows overlap, so the real intervals are wider than shown. The label did not beat chance over this year. Risk off days were followed by a BTC rise 44% of the time (44 of 101), close to the 43% of all days (153 of 356).
+
+So I do not present the label as a forecast. With `--history`, the note says this in numbers for the label it just gave, for example "BTC was higher 7 days later after 44 of 101 risk off days (44%), against 153 of 356 days overall (43%), so treat the label as a description, not a forecast." A forecaster then knows how much weight to give it. If a future year shows a shuffle result under 5%, the same sentence says the label has carried some signal instead. The `history` field in the output carries the SHA-256 of the three historical responses (`64899d62...fd8809`). `uv run cmc-bridge backtest` reruns it in about a second.
+
 ## Quickstart
 
 ```bash
@@ -85,12 +99,14 @@ uv run cmc-bridge demo --question "Will BTC fall below $55,000 this week?" --sid
 uv run cmc-bridge demo --context                        # offline, from the keyed capture with MCP context
 uv run cmc-bridge live --save receipts/now.json         # three live calls, saves responses and note
 uv run cmc-bridge live --context                        # plus three calls to CMC's MCP server (needs a key)
+uv run cmc-bridge demo --context --history              # plus how often BTC rose after days with the same label
+uv run cmc-bridge backtest                              # the 12 month backtest, from the captured history
 uv run cmc-bridge mcp                                   # stdio MCP server
 ```
 
 For `live`, put a free key in `.env` (`cp .env.example .env`, then set `CMC_API_KEY`). The keyless routes work for a few calls and then return HTTP 429 with error 1022.
 
-The MCP server has two tools. `cmc_market_regime` returns the numbers and the label. `cmc_evidence_note` takes `market_address`, `question`, `side` and optional `yes_means` and `asset` (BTC, ETH or SOL). Without `asset` it reads the coin from the question, and refuses when the question names none or more than one. Both take `offline: true` to use the captured responses. `cmc_evidence_note` also takes `context: true` to add the MCP context.
+The MCP server has two tools. `cmc_market_regime` returns the numbers and the label. `cmc_evidence_note` takes `market_address`, `question`, `side` and optional `yes_means` and `asset` (BTC, ETH or SOL). Without `asset` it reads the coin from the question, and refuses when the question names none or more than one. Both take `offline: true` to use the captured responses. `cmc_evidence_note` also takes `context: true` to add the MCP context and `history: true` to add the backtest sentence.
 
 ```json
 {"mcpServers": {"cmc-bridge": {"command": "uv", "args": ["run", "--directory", "/path/to/cmc-delphi-signal-bridge", "cmc-bridge", "mcp"]}}}
@@ -105,10 +121,10 @@ The MCP server has two tools. `cmc_market_regime` returns the numbers and the la
 ## Tests
 
 ```bash
-uv run pytest -q    # 67 tests, no network
+uv run pytest -q    # 77 tests, no network
 ```
 
-They cover the regime thresholds on both sides of each boundary, every regime, side and direction combination (risk on and risk off with YES and NO, each for up and down questions, plus mixed), ETH and SOL notes that use their own captured quote, an unknown asset being rejected, the asset read from the question and a question naming no coin or two coins refused, picking BTC by id when another coin shares the ticker, a Fear and Greed value of 0, the digest changing when any one of the three responses changes, even in a field the note does not use, a missing Fear and Greed value raising an error instead of being guessed, keyless versus keyed URLs and headers, the CLI, and the MCP server over stdio. For the MCP context they check the numbers read from the keyed capture, that context never changes the regime or verdict, that the digest changes when a tool result changes while the plain digest stays as before, that context for one coin is refused for a note on another, that the catalyst window skips past, far and undated rows, the key header and session id sent to CMC's server, a tool error surfacing as an error, malformed MCP content (empty rows, null fields, a non JSON reply) giving a clean error instead of a traceback, common date spellings, a notification arriving ahead of the reply, and no REST credits being spent when `--context` has no key. I also mutation-tested the verifier: each of eight deliberate bugs (threshold off by one, `and` swapped for `or`, a verdict that always says supports, the side flip removed, selecting by ticker, a digest without the responses, `or 50` or a `.get(..., 50)` default on the index read) makes at least one test fail.
+They cover the regime thresholds on both sides of each boundary, every regime, side and direction combination (risk on and risk off with YES and NO, each for up and down questions, plus mixed), ETH and SOL notes that use their own captured quote, an unknown asset being rejected, the asset read from the question and a question naming no coin or two coins refused, picking BTC by id when another coin shares the ticker, a Fear and Greed value of 0, the digest changing when any one of the three responses changes, even in a field the note does not use, a missing Fear and Greed value raising an error instead of being guessed, keyless versus keyed URLs and headers, the CLI, and the MCP server over stdio. For the MCP context they check the numbers read from the keyed capture, that context never changes the regime or verdict, that the digest changes when a tool result changes while the plain digest stays as before, that context for one coin is refused for a note on another, that the catalyst window skips past, far and undated rows, the key header and session id sent to CMC's server, a tool error surfacing as an error, malformed MCP content (empty rows, null fields, a non JSON reply) giving a clean error instead of a traceback, common date spellings, a notification arriving ahead of the reply, and no REST credits being spent when `--context` has no key. For the backtest they check that it uses the same rule as the live note at every threshold, that a planted signal is found and labels unrelated to the future are not, that the forward return looks exactly 7 days ahead, the Wilson interval, the history digest, and the committed numbers in the table above. I also mutation-tested the verifier: each of eight deliberate bugs (threshold off by one, `and` swapped for `or`, a verdict that always says supports, the side flip removed, selecting by ticker, a digest without the responses, `or 50` or a `.get(..., 50)` default on the index read) makes at least one test fail.
 
 ## Hackathon deliverables
 
@@ -129,7 +145,7 @@ API notes, including what got in the way: [docs/cmc_api_feedback.md](docs/cmc_ap
 
 ## Future roadmap
 
-Add more coins by adding their CMC ids, and read whether YES needs prices up or down from the question too.
+Add more coins by adding their CMC ids, read whether YES needs prices up or down from the question too, and refresh the backtest each month so the history sentence tracks the latest 12 months.
 
 ## License
 

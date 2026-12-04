@@ -6,6 +6,8 @@ Three calls give me everything the note needs: a price, a market wide move and a
 
 `total_market_cap_yesterday_percentage_change` in global metrics was the most useful single field. It saves keeping my own history to know whether the market is up on the day.
 
+The free plan includes 12 months of daily history for quotes, global metrics and Fear and Greed. That was enough to backtest the label on every day of the past year with 15 credits, which turned the note from a claim into something I could measure.
+
 CMC's hosted MCP server added what the free REST plan does not give me. With the same free key it returned trending narratives, technical analysis for one coin and a list of upcoming catalysts. The tool descriptions are unusually honest: the macro tool says up front that rows are news derived, unsorted and can include forecasts, which told me exactly what to parse defensively.
 
 ## Where it got in the way
@@ -17,3 +19,4 @@ CMC's hosted MCP server added what the free REST plan does not give me. With the
 5. **Two header names for one key.** REST takes `X-CMC_PRO_API_KEY` and the MCP server takes `X-CMC-MCP-API-KEY`, underscore against hyphen. The same key works for both, but the names are easy to mix up.
 6. **The macro list cannot be narrowed.** `get_upcoming_macro_events` has no parameters and returns tens of KB of article text per call, with dates as display strings ("9 December 2026", sometimes with a time). I parse the first three words as a date and drop anything outside 14 days. A date filter and an ISO date field would save most of that.
 7. **CMC AI on the free plan.** `GET /v5/cmc-ai/latest` returned HTTP 403 with error 1006 ("Your API Key subscription plan doesn't support this endpoint") on my Basic key on 2026-12-04, so I did not use it.
+8. **History limits are only learned by trying.** `/v2/cryptocurrency/ohlcv/historical` returned 403 (error 1006) on Basic while `/v3/cryptocurrency/quotes/historical` worked, and a start date older than 12 months returned 400 with the exact cutoff. The cutoff message is helpful. A table of history depth per plan and endpoint would save the trial and error.

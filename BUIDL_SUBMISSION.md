@@ -13,9 +13,9 @@ This is the text I paste into the DoraHacks build form, kept in the repo so it s
 CMC Delphi Signal Bridge
 ```
 
-### Brief description (121 characters)
+### Brief description (118 characters)
 ```text
-Turns live CoinMarketCap data and CMC MCP context into a dated, hashed evidence note for one side of a prediction market.
+Live CoinMarketCap data and CMC MCP context in, a dated, hashed, backtested evidence note out for a prediction market.
 ```
 
 ### Tags
@@ -76,9 +76,13 @@ The note above uses `value` 10 and `value_classification` "Extreme fear" from th
 
 A keyed capture from 2026-12-04 at 15:19 UTC, with the MCP context, is in `src/cmc_delphi_bridge/samples/keyed_20261204/` (the key is not stored). `uv run cmc-bridge demo --context` turns it into a risk off note for BTC that adds: "BTC is below its 30 day average of $65,360.62 with a 14 day RSI of 18.18, the top trending narrative is Layer 1 (-1.91% over 24h), and the nearest dated catalyst in CMC news within 14 days is "Federal Reserve FOMC Meeting (December 8-9, 2026)" on 2026-12-08." Its digest is `9ae771962dae04b319918eafc32f10feacd8b2053d9ffe2914c2b21678c4a2ff`.
 
+### Does the label predict anything?
+
+I committed a test plan (`docs/backtest_prereg.md`) before pulling 12 months of CMC history, then applied the unchanged rule to every day. Over 133 directional calls the label was right about BTC's next 7 days 56.4% of the time, against 53.6% for the same label mix on a random day, and shuffled labels did as well 28.6% of the time. ETH and SOL were the same story. The label did not beat chance this year, so I say so: with `--history` the note adds, for the label it just gave, how often the coin actually rose afterwards, for example 44 of 101 risk off days against 153 of 356 days overall, "so treat the label as a description, not a forecast." `uv run cmc-bridge backtest` reruns it from the committed responses.
+
 ### How to try it
 
-`uv sync`, then `uv run cmc-bridge demo` with no key and no network. `uv run cmc-bridge live` calls the API (keyless works for a few calls, a free key in `.env` removes the limit). `uv run cmc-bridge mcp` starts the MCP server with two tools, `cmc_market_regime` and `cmc_evidence_note`. `--context` adds the MCP context, and the MCP tool takes `context: true`. There are 67 tests that run offline, and the verifier is mutation-tested.
+`uv sync`, then `uv run cmc-bridge demo` with no key and no network. `uv run cmc-bridge live` calls the API (keyless works for a few calls, a free key in `.env` removes the limit). `uv run cmc-bridge mcp` starts the MCP server with two tools, `cmc_market_regime` and `cmc_evidence_note`. `--context` adds the MCP context, and the MCP tool takes `context: true`. `--history` adds the backtest sentence. There are 77 tests that run offline, and the verifier is mutation-tested.
 
 ### What the API enabled and where it got in the way
 
