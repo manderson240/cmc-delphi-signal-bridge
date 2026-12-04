@@ -78,7 +78,7 @@ A keyed capture from 2026-12-04 at 15:19 UTC, with the MCP context, is in `src/c
 
 ### Does the label predict anything?
 
-I committed a test plan (`docs/backtest_prereg.md`) before pulling 12 months of CMC history, then applied the unchanged rule to every day. Over 133 directional calls the label was right about BTC's next 7 days 56.4% of the time, against 53.6% for the same label mix on a random day, and shuffled labels did as well 28.6% of the time. ETH and SOL were the same story. The label did not beat chance this year, so I say so: with `--history` the note adds, for the label it just gave, how often the coin actually rose afterwards, for example 44 of 101 risk off days against 153 of 356 days overall, "so treat the label as a description, not a forecast." `uv run cmc-bridge backtest` reruns it from the committed responses.
+I committed a test plan (`docs/backtest_prereg.md`) before pulling 12 months of CMC history, then applied the unchanged rule to every day. Over 133 directional calls the label was right about BTC's next 7 days 56.4% of the time, against 53.6% for the same label mix on a random day (95% interval 47.9% to 64.5%), and shuffled labels did as well 28.6% of the time. ETH (54.1%, shuffle 49.5%) and SOL (54.9%, shuffle 41.9%) were weaker still. Neighbouring 7 day windows overlap, so the true intervals are wider than shown. The label did not beat chance this year, so I say so: with `--history` the note adds, for the label it just gave, how often the coin actually rose afterwards, for example 44 of 101 risk off days against 153 of 356 days overall, "so treat the label as a description, not a forecast." `uv run cmc-bridge backtest` reruns it from the committed responses.
 
 ### How to try it
 
