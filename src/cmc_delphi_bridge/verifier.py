@@ -225,6 +225,8 @@ def build_evidence(
     scored = history or run_backtest()
     edge_out = {
         "history_sha256": scored["history_sha256"],
+        "first_day": scored["assets"][m["asset"]]["first_day"],
+        "last_day": scored["assets"][m["asset"]]["last_day"],
         **edge(scored["assets"][m["asset"]], m["regime"]),
     }
     label_verdict = verdict(m["regime"], side, yes_means)
@@ -238,7 +240,7 @@ def build_evidence(
     if edge_out["abstain"] and m["regime"] != "mixed":
         # The label's own 12 month record does not clear its noise band: no stance for or against.
         note = (
-            f"{lead}, but I abstain on {side}: the label's 12 month {edge_out['reason']}. "
+            f"{lead}, but I abstain on {side}: from {edge_out['first_day']} to {edge_out['last_day']} the label's {edge_out['reason']}. "
             f'The raw label would say it {label_verdict} {side} on "{question}", and I do not count that.'
         )
     else:

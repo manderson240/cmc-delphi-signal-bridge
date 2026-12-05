@@ -194,7 +194,7 @@ def test_note_and_evidence_carry_the_abstention() -> None:
         history=run_backtest(),
     )
     assert ev["edge"]["abstain"] and ev["edge"]["calls"] == 101
-    assert "I abstain on YES" in ev["note"]
+    assert "I abstain on YES: from 2025-12-07 to 2026-11-27 the label's" in ev["note"]
     assert "cuts against YES" not in ev["note"].split("The raw label")[0]
     assert ev["label_verdict"] == "cuts against YES"
     plain = build_evidence(load_sample_bundle(), MARKET, "Will BTC rise?", "YES")
@@ -245,3 +245,17 @@ def test_discriminating_note_follows_the_edge_rule(
         "YES",
     )
     assert "market, which cuts against YES" in ev["note"]
+
+
+def test_interval_equal_to_the_base_rate_abstains(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Pins the <= in edge(): a lower bound that only equals a random day has not cleared it.
+    scored = run_backtest()["assets"]["BTC"]
+    base = 1 - scored["up_days"] / scored["days"]
+    monkeypatch.setattr("cmc_delphi_bridge.backtest.wilson", lambda k, n: (base, 1.0))
+    assert edge(scored, "risk_off")["abstain"]
+    monkeypatch.setattr(
+        "cmc_delphi_bridge.backtest.wilson", lambda k, n: (base + 1e-9, 1.0)
+    )
+    assert not edge(scored, "risk_off")["abstain"]
