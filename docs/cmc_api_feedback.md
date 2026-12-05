@@ -6,7 +6,7 @@ Three calls give me everything the note needs: a price, a market wide move and a
 
 `total_market_cap_yesterday_percentage_change` in global metrics was the most useful single field. It saves keeping my own history to know whether the market is up on the day.
 
-The free plan includes 12 months of daily history for quotes, global metrics and Fear and Greed. That was enough to backtest the label on every day of the past year with 15 credits, which turned the note from a claim into something I could measure.
+The free plan includes 12 months of daily history for quotes, global metrics and Fear and Greed. That was enough to backtest the label on every day of the past year with 16 credits (the `status.credit_count` of the three committed responses in `samples/history_20261204`: 11, 4 and 1), which turned the note from a claim into something I could measure.
 
 CMC's hosted MCP server added what the free REST plan does not give me. With the same free key it returned trending narratives, technical analysis for one coin and a list of upcoming catalysts. The tool descriptions are unusually honest: the macro tool says up front that rows are news derived, unsorted and can include forecasts, which told me exactly what to parse defensively.
 
