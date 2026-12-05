@@ -46,6 +46,8 @@ Forecasting agents often justify a position with something like "sentiment looks
 
 A single quotes call gives a price. It does not say what that price means for one side of one question. The tool joins three endpoints, reads which coin the question is about, fetches it by id so a ticker clash cannot slip in, turns the numbers into a verdict for the side and direction the agent holds, and hashes the raw responses so a forecaster can check the note was not edited. An agent gets one dated paragraph it can cite, through MCP, instead of three JSON blobs to interpret.
 
+It also decides when not to opine. Every record has an `edge` field that tests the label against its own 12 month backtest: if the lower end of the 95% interval of the label's hit rate does not clear the rate a random day gets, `abstain` is true. For BTC risk off that is 57 right in 101 calls, interval 0.467 to 0.657, against 0.570, so the tool says it abstains. Tests show it does not abstain on a planted signal and that it uses the interval, not the point estimate. `uv run cmc-bridge demo --context --history` prints it.
+
 ### How it works
 
 It calls three CoinMarketCap endpoints:
@@ -82,7 +84,7 @@ I committed a test plan (`docs/backtest_prereg.md`) before pulling 12 months of 
 
 ### How to try it
 
-`uv sync`, then `uv run cmc-bridge demo` with no key and no network. `uv run cmc-bridge live` calls the API (keyless works for a few calls, a free key in `.env` removes the limit). `uv run cmc-bridge mcp` starts the MCP server with two tools, `cmc_market_regime` and `cmc_evidence_note`. `--context` adds the MCP context, and the MCP tool takes `context: true`. `--history` adds the backtest sentence. There are 77 tests that run offline, and the verifier is mutation-tested.
+`uv sync`, then `uv run cmc-bridge demo` with no key and no network. `uv run cmc-bridge live` calls the API (keyless works for a few calls, a free key in `.env` removes the limit). `uv run cmc-bridge mcp` starts the MCP server with two tools, `cmc_market_regime` and `cmc_evidence_note`. `--context` adds the MCP context, and the MCP tool takes `context: true`. `--history` adds the backtest sentence. There are 83 tests that run offline, and the verifier is mutation-tested.
 
 ### What the API enabled and where it got in the way
 

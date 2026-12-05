@@ -18,10 +18,10 @@ Demo video (205 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw
 
 | Criterion | Evidence |
 |---|---|
-| Does it work (30) | `uv run pytest -q` prints 77 passed with no network. `uv run cmc-bridge demo --context` rebuilds the keyed 2026-12-04 note from the committed responses and its digest `9ae77196...c4a2ff` |
-| Does the agent do something a plain API call could not (25) | One quotes call gives a price. The note joins three endpoints, reads the coin from the question, gives a verdict for the side held and hashes the raw responses. It runs as a stdio MCP tool, see Quickstart |
+| Does it work (30) | `uv run pytest -q` prints 83 passed with no network. `uv run cmc-bridge demo --context` rebuilds the keyed 2026-12-04 note from the committed responses and its digest `9ae77196...c4a2ff` |
+| Does the agent do something a plain API call could not (25) | One quotes call gives a price. The note joins three endpoints, reads the coin from the question, gives a verdict for the side held and hashes the raw responses. It runs as a stdio MCP tool, see Quickstart. It also checks its own label against its own 12 month backtest and says when to abstain: every evidence record has an `edge` field, and for BTC risk off it reads `abstain: true` because the hit rate 57 of 101 has a 95% interval of 0.467 to 0.657 that does not clear the 0.570 a random day gets. See "When the tool abstains" |
 | Interesting use of the API (20) | Three REST endpoints, three tools on CMC's hosted MCP server, and 12 months of history from three historical endpoints for a backtest planned before the data was pulled, see "Does the label predict anything?" |
-| Code quality and documentation (15) | Standard library only, about 990 lines in `src/cmc_delphi_bridge/`, 77 tests, [docs/cmc_api_feedback.md](docs/cmc_api_feedback.md) |
+| Code quality and documentation (15) | Standard library only, 1,046 lines in `src/cmc_delphi_bridge/`, 83 tests, [docs/cmc_api_feedback.md](docs/cmc_api_feedback.md) |
 | Presentation (10) | The diagram and demo video above, 205 seconds |
 
 Visible real API call: the REST call is `CMCClient.get` in `src/cmc_delphi_bridge/client.py` and the MCP call is `CMCMCPClient.call_tool` in `src/cmc_delphi_bridge/cmc_mcp.py`. The responses they returned on 2026-12-04 at 15:19 UTC, with a key, are committed unedited in `src/cmc_delphi_bridge/samples/keyed_20261204/`. For example `fear_and_greed_v3.json` holds `"value": 4` and `"value_classification": "Extreme fear"` under `status.timestamp` 2026-12-04T15:19:34.253Z. The key is not stored.
@@ -109,6 +109,16 @@ Days run from 2025-12-07 to 2026-11-27 (356 days with a price 7 days later). Nei
 
 So I do not present the label as a forecast. With `--history`, the note says this in numbers for the label it just gave, for example "BTC was higher 7 days later after 44 of 101 risk off days (44%), against 153 of 356 days overall (43%), so treat the label as a description, not a forecast." A forecaster then knows how much weight to give it. If a future year shows a shuffle result under 5%, the same sentence says the label has carried some signal instead. The `history` field in the output carries the SHA-256 of the three historical responses (`64899d62...fd8809`). `uv run cmc-bridge backtest` reruns it in about a second.
 
+## When the tool abstains
+
+A verdict of "supports YES" invites a position. The backtest above says the label has not earned one, so every evidence record carries an `edge` field that checks the label's own record before you lean on it.
+
+For a risk on or risk off note, `edge` takes the label's hits over the 12 months (risk on followed by a rise, risk off by a fall), computes the 95% Wilson interval, and compares its lower end with the rate a random day gets for that direction. If the lower end does not clear it, `abstain` is `true` and the reason gives the numbers. A mixed label is never a directional call. With `--history` the note adds the sentence "I abstain from sizing a position on this label" and the numbers.
+
+On the committed history it abstains for every coin and both directions. For BTC risk off it has 57 right in 101 calls, interval 0.467 to 0.657, against 0.570 for a random day. It is not hard wired: tests show it does not abstain on a planted signal, that it uses the interval and not the point estimate (3 of 3 right still abstains), and that removing the interval changes the BTC answer. `uv run cmc-bridge demo --context --history` prints the field. It does not change the note digest, since the field is computed from the committed history and carries its digest `64899d62...fd8809`.
+
+The interval ignores that neighbouring 7 day windows overlap, so it is narrower than it should be and the rule errs towards acting, not towards abstaining.
+
 ## Quickstart
 
 ```bash
@@ -141,7 +151,7 @@ The MCP server has two tools. `cmc_market_regime` returns the numbers and the la
 ## Tests
 
 ```bash
-uv run pytest -q    # 77 tests, no network
+uv run pytest -q    # 83 tests, no network
 ```
 
 They cover:
