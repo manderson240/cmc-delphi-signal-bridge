@@ -236,10 +236,18 @@ def build_evidence(
             )
         context = read_context(bundle["context"], as_of, m["asset_price_usd"])
         note += context_sentence(context)
+    from cmc_delphi_bridge.backtest import edge, edge_sentence, run_backtest
+
+    scored = history or run_backtest()
+    edge_out = {
+        "history_sha256": scored["history_sha256"],
+        **edge(scored["assets"][m["asset"]], m["regime"]),
+    }
     if history:
         from cmc_delphi_bridge.backtest import history_sentence
 
         note += history_sentence(history, m["asset"], m["regime"])
+        note += edge_sentence(edge_out)
         history = {
             "history_sha256": history["history_sha256"],
             **{
@@ -260,6 +268,7 @@ def build_evidence(
         "metrics": m,
         "context": context,
         "history": history,
+        "edge": edge_out,
         "as_of": as_of,
         "source": bundle.get("source", "unknown"),
         "endpoints": endpoints,

@@ -9,6 +9,7 @@ import pytest
 
 from cmc_delphi_bridge.backtest import (
     daily_rows,
+    edge,
     evaluate,
     history_digest,
     load_history,
@@ -127,3 +128,73 @@ def test_cli_backtest_and_history_flag(capsys: pytest.CaptureFixture[str]) -> No
     assert json.loads(capsys.readouterr().out)["assets"]["SOL"]["calls"] == 133
     assert main(["demo", "--history"]) == 0
     assert "mixed days" in json.loads(capsys.readouterr().out)["note"]
+
+
+def _planted(n_pairs: int = 400) -> dict:
+    """A coin where risk on is always followed by a rise and risk off by a fall."""
+    rows = [
+        {"day": f"d{i}", "regime": g, "forward_return": r}
+        for i in range(n_pairs)
+        for g, r in (("risk_on", 0.01), ("risk_off", -0.01), ("mixed", 0.01))
+    ]
+    return evaluate(rows, shuffles=50)
+
+
+def test_abstains_on_the_committed_history_for_every_coin_and_label() -> None:
+    for asset, scored in run_backtest()["assets"].items():
+        for regime in ("risk_on", "risk_off"):
+            assert edge(scored, regime)["abstain"], (asset, regime)
+    btc = edge(run_backtest()["assets"]["BTC"], "risk_off")
+    assert (btc["right"], btc["calls"], btc["base_rate"]) == (57, 101, 0.57)
+    assert btc["wilson_95"] == [0.467, 0.657]
+
+
+def test_discriminating_acts_when_the_label_has_a_real_edge() -> None:
+    # Fails if abstain is hard-wired to True.
+    planted = _planted()
+    assert not edge(planted, "risk_on")["abstain"]
+    assert not edge(planted, "risk_off")["abstain"]
+
+
+def test_discriminating_abstain_uses_the_interval_not_the_point_estimate() -> None:
+    # 3 of 3 right is 100% but the interval still includes the random day rate.
+    # Fails if the rule compares the point estimate to the base rate.
+    scored = {
+        "days": 100,
+        "up_days": 50,
+        "by_regime": {
+            "risk_on": {"days": 3, "up": 3},
+            "risk_off": {"days": 0, "up": 0},
+        },
+    }
+    e = edge(scored, "risk_on")
+    assert e["hit_rate"] == 1.0 and e["abstain"]
+
+
+def test_discriminating_abstain_depends_on_the_interval(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Neutralise the interval and the real BTC risk off call stops abstaining.
+    scored = run_backtest()["assets"]["BTC"]
+    assert edge(scored, "risk_off")["abstain"]
+    monkeypatch.setattr("cmc_delphi_bridge.backtest.wilson", lambda k, n: (1.0, 1.0))
+    assert not edge(scored, "risk_off")["abstain"]
+
+
+def test_mixed_is_never_a_directional_call() -> None:
+    assert edge(_planted(), "mixed")["abstain"]
+
+
+def test_note_and_evidence_carry_the_abstention() -> None:
+    ev = build_evidence(
+        load_sample_bundle(context=True),
+        MARKET,
+        "Will BTC close the week higher than it opened?",
+        "YES",
+        history=run_backtest(),
+    )
+    assert ev["edge"]["abstain"] and ev["edge"]["calls"] == 101
+    assert "I abstain from sizing a position on this label" in ev["note"]
+    plain = build_evidence(load_sample_bundle(), MARKET, "Will BTC rise?", "YES")
+    assert plain["edge"]["history_sha256"] == history_digest(load_history())
+    assert "abstain" not in plain["note"]

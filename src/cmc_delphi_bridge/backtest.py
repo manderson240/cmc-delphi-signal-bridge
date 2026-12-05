@@ -178,3 +178,50 @@ def history_sentence(result: dict[str, Any], asset: str, regime: str) -> str:
             else ", so treat the label as a description, not a forecast."
         )
     )
+
+
+def edge(scored: dict[str, Any], regime: str) -> dict[str, Any]:
+    """Does the label's own record clear its noise band? `scored` is one coin from run_backtest.
+
+    A call for this regime is right when risk on is followed by a rise or risk off by a fall.
+    The record counts as an edge only when the lower end of its 95% Wilson interval is above
+    the rate a random day gets for that direction. Otherwise the answer is to abstain.
+    """
+    if regime == "mixed":
+        return {
+            "regime": regime,
+            "abstain": True,
+            "reason": "mixed is not a directional call",
+        }
+    g = scored["by_regime"][regime]
+    n = g["days"]
+    right = g["up"] if regime == "risk_on" else n - g["up"]
+    up_rate = scored["up_days"] / scored["days"]
+    base = up_rate if regime == "risk_on" else 1 - up_rate
+    lo, hi = wilson(right, n)
+    abstain = n == 0 or lo <= base
+    return {
+        "regime": regime,
+        "calls": n,
+        "right": right,
+        "hit_rate": round(right / n, 3) if n else None,
+        "wilson_95": [round(lo, 3), round(hi, 3)],
+        "base_rate": round(base, 3),
+        "abstain": abstain,
+        "reason": (
+            f"hit rate {right}/{n} has a 95% interval of {lo:.3f} to {hi:.3f}, "
+            f"which does not clear the {base:.3f} a random day gets"
+            if abstain
+            else f"hit rate {right}/{n} has a 95% interval of {lo:.3f} to {hi:.3f}, above the {base:.3f} a random day gets"
+        ),
+    }
+
+
+def edge_sentence(e: dict[str, Any]) -> str:
+    if not e["abstain"]:
+        return f" The label's own record clears its noise band ({e['reason']})."
+    return (
+        f" I abstain from sizing a position on this label: its {e['reason']}."
+        if e["regime"] != "mixed"
+        else " I make no directional call on a mixed day."
+    )
