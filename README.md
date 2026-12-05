@@ -14,6 +14,26 @@ I built it because forecasting agents tend to write notes like "the market looks
 
 Demo video (205 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw.githubusercontent.com/manderson240/cmc-delphi-signal-bridge/main/docs/cmc_bridge_demo.mp4). It covers the REST note, the CMC MCP context and the backtest. Its code panels are cut from the source, and every terminal panel is real output from the captured responses.
 
+## For judges
+
+| Criterion | Evidence |
+|---|---|
+| Does it work (30) | `uv run pytest -q` prints 77 passed with no network. `uv run cmc-bridge demo --context` rebuilds the keyed 2026-12-04 note from the committed responses and its digest `9ae77196...c4a2ff` |
+| Does the agent do something a plain API call could not (25) | One quotes call gives a price. The note joins three endpoints, reads the coin from the question, gives a verdict for the side held and hashes the raw responses. It runs as a stdio MCP tool, see Quickstart |
+| Interesting use of the API (20) | Three REST endpoints, three tools on CMC's hosted MCP server, and 12 months of history from three historical endpoints for a backtest planned before the data was pulled, see "Does the label predict anything?" |
+| Code quality and documentation (15) | Standard library only, about 990 lines in `src/cmc_delphi_bridge/`, 77 tests, [docs/cmc_api_feedback.md](docs/cmc_api_feedback.md) |
+| Presentation (10) | The diagram and demo video above, 205 seconds |
+
+Visible real API call: the REST call is `CMCClient.get` in `src/cmc_delphi_bridge/client.py` and the MCP call is `CMCMCPClient.call_tool` in `src/cmc_delphi_bridge/cmc_mcp.py`. The responses they returned on 2026-12-04 at 15:19 UTC, with a key, are committed unedited in `src/cmc_delphi_bridge/samples/keyed_20261204/`. For example `fear_and_greed_v3.json` holds `"value": 4` and `"value_classification": "Extreme fear"` under `status.timestamp` 2026-12-04T15:19:34.253Z. The key is not stored.
+
+Read-only commands to check, last run 2026-12-05 (`demo` and `backtest` use committed responses, so their output does not change):
+
+```bash
+uv run cmc-bridge demo --context       # note and sha256 from the keyed capture
+uv run cmc-bridge backtest             # BTC 133 calls, 75 right, 56.4%
+uv run cmc-bridge live                 # three live calls, needs network and optionally a key
+```
+
 ## CoinMarketCap endpoints
 
 Three calls per note, one credit each:
