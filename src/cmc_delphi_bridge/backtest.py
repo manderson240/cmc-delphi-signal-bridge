@@ -215,13 +215,3 @@ def edge(scored: dict[str, Any], regime: str) -> dict[str, Any]:
             else f"hit rate {right}/{n} has a 95% interval of {lo:.3f} to {hi:.3f}, above the {base:.3f} a random day gets"
         ),
     }
-
-
-def edge_sentence(e: dict[str, Any]) -> str:
-    if not e["abstain"]:
-        return f" The label's own record clears its noise band ({e['reason']})."
-    return (
-        f" I abstain from sizing a position on this label: its {e['reason']}."
-        if e["regime"] != "mixed"
-        else " I make no directional call on a mixed day."
-    )

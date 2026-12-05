@@ -113,7 +113,8 @@ def test_risk_off_note_does_not_claim_support_for_yes_up() -> None:
     ev = build_evidence(
         with_values(20, -3.0), MARKET, "Will BTC rise this week?", "yes"
     )
-    assert "cuts against YES" in ev["note"]
+    assert ev["label_verdict"] == "cuts against YES"
+    assert "I abstain on YES" in ev["note"]
     assert "supports" not in ev["note"]
 
 

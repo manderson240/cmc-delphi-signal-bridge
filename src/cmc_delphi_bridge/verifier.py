@@ -220,14 +220,29 @@ def build_evidence(
 
     m = evaluate_regime(bundle, asset or asset_from_question(question))
     as_of = bundle["quotes"]["status"]["timestamp"]
-    note = (
+    from cmc_delphi_bridge.backtest import edge, run_backtest
+
+    scored = history or run_backtest()
+    edge_out = {
+        "history_sha256": scored["history_sha256"],
+        **edge(scored["assets"][m["asset"]], m["regime"]),
+    }
+    label_verdict = verdict(m["regime"], side, yes_means)
+    lead = (
         f"As of {as_of}, CoinMarketCap shows {m['asset']} at ${m['asset_price_usd']:,.2f} "
         f"({m['asset_change_24h_pct']:+.2f}% over 24h, market cap ${m['asset_market_cap_usd'] / 1e9:,.2f}B), BTC dominance at {m['btc_dominance_pct']:.2f}%, "
         f"total market cap {m['total_mcap_change_24h_pct']:+.2f}% against yesterday, and the "
         f"Fear and Greed Index at {m['fear_greed_value']} ({m['fear_greed_label']}). "
-        f"I read that as a {m['regime'].replace('_', ' ')} market, which "
-        f'{verdict(m["regime"], side, yes_means)} {side} on "{question}".'
+        f"I read that as a {m['regime'].replace('_', ' ')} market"
     )
+    if edge_out["abstain"] and m["regime"] != "mixed":
+        # The label's own 12 month record does not clear its noise band: no stance for or against.
+        note = (
+            f"{lead}, but I abstain on {side}: the label's 12 month {edge_out['reason']}. "
+            f'The raw label would say it {label_verdict} {side} on "{question}", and I do not count that.'
+        )
+    else:
+        note = f'{lead}, which {label_verdict} {side} on "{question}".'
     context = None
     if bundle.get("context"):
         if bundle["context"]["asset"] != m["asset"]:
@@ -236,18 +251,10 @@ def build_evidence(
             )
         context = read_context(bundle["context"], as_of, m["asset_price_usd"])
         note += context_sentence(context)
-    from cmc_delphi_bridge.backtest import edge, edge_sentence, run_backtest
-
-    scored = history or run_backtest()
-    edge_out = {
-        "history_sha256": scored["history_sha256"],
-        **edge(scored["assets"][m["asset"]], m["regime"]),
-    }
     if history:
         from cmc_delphi_bridge.backtest import history_sentence
 
         note += history_sentence(history, m["asset"], m["regime"])
-        note += edge_sentence(edge_out)
         history = {
             "history_sha256": history["history_sha256"],
             **{
@@ -269,6 +276,7 @@ def build_evidence(
         "context": context,
         "history": history,
         "edge": edge_out,
+        "label_verdict": f"{label_verdict} {side}",
         "as_of": as_of,
         "source": bundle.get("source", "unknown"),
         "endpoints": endpoints,

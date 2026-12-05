@@ -194,7 +194,54 @@ def test_note_and_evidence_carry_the_abstention() -> None:
         history=run_backtest(),
     )
     assert ev["edge"]["abstain"] and ev["edge"]["calls"] == 101
-    assert "I abstain from sizing a position on this label" in ev["note"]
+    assert "I abstain on YES" in ev["note"]
+    assert "cuts against YES" not in ev["note"].split("The raw label")[0]
+    assert ev["label_verdict"] == "cuts against YES"
     plain = build_evidence(load_sample_bundle(), MARKET, "Will BTC rise?", "YES")
     assert plain["edge"]["history_sha256"] == history_digest(load_history())
     assert "abstain" not in plain["note"]
+
+
+def test_note_verdict_abstains_without_the_history_flag() -> None:
+    # Claim: with no flags, a directional note on the committed history states no stance.
+    ev = build_evidence(
+        load_sample_bundle(context=True),
+        MARKET,
+        "Will BTC close the week higher than it opened?",
+        "YES",
+    )
+    assert "I abstain on YES" in ev["note"]
+    assert "market, which cuts against YES" not in ev["note"]
+    assert ev["edge"]["abstain"] and ev["label_verdict"] == "cuts against YES"
+
+
+def test_discriminating_note_states_the_verdict_when_the_edge_is_real() -> None:
+    # Fails if the note abstains regardless of the edge. Same bundle, planted record.
+    planted = {"history_sha256": "x", "horizon_days": 7, "assets": {"BTC": _planted()}}
+    ev = build_evidence(
+        load_sample_bundle(context=True),
+        MARKET,
+        "Will BTC close the week higher than it opened?",
+        "YES",
+        history=planted,
+    )
+    assert "market, which cuts against YES" in ev["note"]
+    assert "abstain" not in ev["note"]
+    assert not ev["edge"]["abstain"]
+
+
+def test_discriminating_note_follows_the_edge_rule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Fails if the note is not coupled to edge(): force the edge to act and the note must act.
+    monkeypatch.setattr(
+        "cmc_delphi_bridge.backtest.edge",
+        lambda scored, regime: {"abstain": False, "regime": regime, "reason": ""},
+    )
+    ev = build_evidence(
+        load_sample_bundle(context=True),
+        MARKET,
+        "Will BTC close the week higher than it opened?",
+        "YES",
+    )
+    assert "market, which cuts against YES" in ev["note"]
