@@ -46,7 +46,7 @@ Forecasting agents often justify a position with something like "sentiment looks
 
 A single quotes call gives a price. It does not say what that price means for one side of one question. The tool joins three endpoints, reads which coin the question is about, fetches it by id so a ticker clash cannot slip in, turns the numbers into a verdict for the side and direction the agent holds, and hashes the raw responses so a forecaster can check the note was not edited. An agent gets one dated paragraph it can cite, through MCP, instead of three JSON blobs to interpret.
 
-It also decides when not to opine. Every record has an `edge` field that tests the label against its own 12 month backtest: if the lower end of the 95% interval of the label's hit rate does not clear the rate a random day gets, `abstain` is true. For BTC risk off that is 57 right in 101 calls, interval 0.467 to 0.657, against 0.570, so the tool says it abstains. Tests show it does not abstain on a planted signal and that it uses the interval, not the point estimate. `uv run cmc-bridge demo --context --history` prints it.
+It also decides when not to opine. Before it writes a verdict it checks the label against its own 12 month backtest: if the lower end of the 95% interval of the label's hit rate does not clear the rate a random day gets, the note says "I abstain" with the numbers and keeps the raw label visible. This needs no flag. For BTC risk off that is 57 right in 101 calls, interval 0.467 to 0.657, against 0.570. Tests show the note states its verdict when the record is a planted strong signal, and that the interval decides, not the point estimate. The check is in sample over overlapping windows, so it is a weak test and I say so. `uv run cmc-bridge demo --context` prints it.
 
 ### How it works
 
@@ -56,9 +56,9 @@ It calls three CoinMarketCap endpoints:
 - `GET /v1/global-metrics/quotes/latest` for BTC dominance and the total market cap change against yesterday
 - `GET /v3/fear-and-greed/latest` for the index and its label
 
-With `--context` it also calls three tools on CMC's hosted MCP server (`https://mcp.coinmarketcap.com/mcp`, same free key): `get_crypto_technical_analysis` for the 30 day average and 14 day RSI of the coin, `trending_crypto_narratives` for the top narrative, and `get_upcoming_macro_events` for the nearest dated catalyst within 14 days. That context goes into the note and the hash but never changes the verdict.
+With `--context` it also calls three tools on CMC's hosted MCP server (`https://mcp.coinmarketcap.com/mcp`, same free key): `get_crypto_technical_analysis` for the 30 day average and 14 day RSI of the coin, `trending_crypto_narratives` for the top narrative, and `get_upcoming_macro_events` for the nearest dated catalyst within 14 days. That context goes into the note and the hash but never changes the label or the abstain decision.
 
-It labels the market risk on (Fear and Greed 60 or more and market cap up), risk off (35 or less and market cap down) or mixed. Given a question, a side and whether YES needs prices up or down, it writes one paragraph saying whether that regime supports, cuts against or is neutral for the side. The output includes a SHA-256 over the three raw responses, the market address, the side and the note, which anyone can recompute.
+It labels the market risk on (Fear and Greed 60 or more and market cap up), risk off (35 or less and market cap down) or mixed. Given a question, a side and whether YES needs prices up or down, it writes one paragraph saying whether that regime supports, cuts against or is neutral for the side, or that it abstains when the label's own backtest shows no measured edge. The output includes a SHA-256 over the three raw responses, the market address, the side and the note, which anyone can recompute.
 
 ### Verification
 
@@ -76,7 +76,7 @@ The note above uses `value` 10 and `value_classification` "Extreme fear" from th
 
 `cmc-bridge live --save receipts/now.json` makes the three calls again and saves the raw responses next to the note.
 
-A keyed capture from 2026-12-04 at 15:19 UTC, with the MCP context, is in `src/cmc_delphi_bridge/samples/keyed_20261204/` (the key is not stored). `uv run cmc-bridge demo --context` turns it into a risk off note for BTC that adds: "BTC is below its 30 day average of $65,360.62 with a 14 day RSI of 18.18, the top trending narrative is Layer 1 (-1.91% over 24h), and the nearest dated catalyst in CMC news within 14 days is "Federal Reserve FOMC Meeting (December 8-9, 2026)" on 2026-12-08." Its digest is `9ae771962dae04b319918eafc32f10feacd8b2053d9ffe2914c2b21678c4a2ff`.
+A keyed capture from 2026-12-04 at 15:19 UTC, with the MCP context, is in `src/cmc_delphi_bridge/samples/keyed_20261204/` (the key is not stored). `uv run cmc-bridge demo --context` turns it into a risk off note for BTC that abstains on YES and adds: "BTC is below its 30 day average of $65,360.62 with a 14 day RSI of 18.18, the top trending narrative is Layer 1 (-1.91% over 24h), and the nearest dated catalyst in CMC news within 14 days is "Federal Reserve FOMC Meeting (December 8-9, 2026)" on 2026-12-08." Its digest is `0ac3f8538440788b7921868dc78d8ab6f9d062fa636f1fef3cdea90a3b7e18a1`.
 
 ### Does the label predict anything?
 
@@ -84,7 +84,7 @@ I committed a test plan (`docs/backtest_prereg.md`) before pulling 12 months of 
 
 ### How to try it
 
-`uv sync`, then `uv run cmc-bridge demo` with no key and no network. `uv run cmc-bridge live` calls the API (keyless works for a few calls, a free key in `.env` removes the limit). `uv run cmc-bridge mcp` starts the MCP server with two tools, `cmc_market_regime` and `cmc_evidence_note`. `--context` adds the MCP context, and the MCP tool takes `context: true`. `--history` adds the backtest sentence. There are 83 tests that run offline, and the verifier is mutation-tested.
+`uv sync`, then `uv run cmc-bridge demo` with no key and no network. `uv run cmc-bridge live` calls the API (keyless works for a few calls, a free key in `.env` removes the limit). `uv run cmc-bridge mcp` starts the MCP server with two tools, `cmc_market_regime` and `cmc_evidence_note`. `--context` adds the MCP context, and the MCP tool takes `context: true`. `--history` adds the backtest sentence. There are 86 tests that run offline, and the verifier is mutation-tested.
 
 ### What the API enabled and where it got in the way
 

@@ -1,10 +1,10 @@
 # CMC Delphi Signal Bridge
 
-A small tool that turns live CoinMarketCap data into a dated evidence note for one side of a prediction market. It reads the asset the question is about (BTC, ETH or SOL), BTC, the total market cap and the Fear and Greed Index, labels the market risk on, risk off or mixed, and says whether that supports, cuts against or is neutral for the side you hold. Every note carries a SHA-256 over the raw CMC responses it was built from, so anyone with those responses can check it.
+A small tool that turns live CoinMarketCap data into a dated evidence note for one side of a prediction market. It reads the asset the question is about (BTC, ETH or SOL), BTC, the total market cap and the Fear and Greed Index, labels the market risk on, risk off or mixed, and says whether that supports, cuts against or is neutral for the side you hold. When the label's own 12 month backtest shows no edge, it says it abstains instead. Every note carries a SHA-256 over the raw CMC responses it was built from, so anyone with those responses can check it.
 
 The name comes from the oracle at Delphi. The tool does not connect to or post on any particular market.
 
-With `--context` it also asks CoinMarketCap's own hosted MCP server for three things the REST note lacks: where the coin sits against its 30 day average and its 14 day RSI, the top trending narrative, and the nearest dated catalyst in CMC news. That context is added to the note and the hash but never changes the verdict.
+With `--context` it also asks CoinMarketCap's own hosted MCP server for three things the REST note lacks: where the coin sits against its 30 day average and its 14 day RSI, the top trending narrative, and the nearest dated catalyst in CMC news. That context is added to the note and the hash but never changes the label or the abstain decision.
 
 It runs as a CLI or as a stdio MCP server, so an agent can call it as a tool. It uses only the Python standard library.
 
@@ -18,10 +18,10 @@ Demo video (205 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw
 
 | Criterion | Evidence |
 |---|---|
-| Does it work (30) | `uv run pytest -q` prints 83 passed with no network. `uv run cmc-bridge demo --context` rebuilds the keyed 2026-12-04 note from the committed responses and its digest `9ae77196...c4a2ff` |
+| Does it work (30) | `uv run pytest -q` prints 86 passed with no network. `uv run cmc-bridge demo --context` rebuilds the keyed 2026-12-04 note from the committed responses and its digest `0ac3f853...3e18a1` |
 | Does the agent do something a plain API call could not (25) | One quotes call gives a price. The note joins three endpoints, reads the coin from the question, gives a verdict for the side held and hashes the raw responses. It runs as a stdio MCP tool, see Quickstart. It also checks its own label against its own 12 month backtest and says when to abstain: every evidence record has an `edge` field, and for BTC risk off it reads `abstain: true` because the hit rate 57 of 101 has a 95% interval of 0.467 to 0.657 that does not clear the 0.570 a random day gets. See "When the tool abstains" |
 | Interesting use of the API (20) | Three REST endpoints, three tools on CMC's hosted MCP server, and 12 months of history from three historical endpoints for a backtest planned before the data was pulled, see "Does the label predict anything?" |
-| Code quality and documentation (15) | Standard library only, 1,046 lines in `src/cmc_delphi_bridge/`, 83 tests, [docs/cmc_api_feedback.md](docs/cmc_api_feedback.md) |
+| Code quality and documentation (15) | Standard library only, 1,044 lines in `src/cmc_delphi_bridge/`, 86 tests, [docs/cmc_api_feedback.md](docs/cmc_api_feedback.md) |
 | Presentation (10) | The diagram and demo video above, 205 seconds |
 
 Visible real API call: the REST call is `CMCClient.get` in `src/cmc_delphi_bridge/client.py` and the MCP call is `CMCMCPClient.call_tool` in `src/cmc_delphi_bridge/cmc_mcp.py`. The responses they returned on 2026-12-04 at 15:19 UTC, with a key, are committed unedited in `src/cmc_delphi_bridge/samples/keyed_20261204/`. For example `fear_and_greed_v3.json` holds `"value": 4` and `"value_classification": "Extreme fear"` under `status.timestamp` 2026-12-04T15:19:34.253Z. The key is not stored.
@@ -76,14 +76,9 @@ Fear at 10 points down and a market cap up 2.56% point up, so the rule calls it 
 `src/cmc_delphi_bridge/samples/keyed_20261204/` holds a keyed capture from 2026-12-04 at 15:19 UTC: the same three REST responses and the three MCP tool results for BTC, taken in one run of `live --context`. The key itself is not in any file. `uv run cmc-bridge demo --context` gives:
 
 ```
-As of 2026-12-04T15:19:33.871Z, CoinMarketCap shows BTC at $51,206.03 (-4.69% over 24h, market cap $1,030.26B),
-BTC dominance at 56.10%, total market cap -3.43% against yesterday, and the Fear and Greed Index at 4 (Extreme fear).
-I read that as a risk off market, which cuts against YES on "Will BTC close the week higher than it opened?".
-CMC's MCP server adds context that does not change that reading: BTC is below its 30 day average of $65,360.62
-with a 14 day RSI of 18.18, the top trending narrative is Layer 1 (-1.91% over 24h), and the nearest dated catalyst
-in CMC news within 14 days is "Federal Reserve FOMC Meeting (December 8-9, 2026)" on 2026-12-08.
+As of 2026-12-04T15:19:33.871Z, CoinMarketCap shows BTC at $51,206.03 (-4.69% over 24h, market cap $1,030.26B), BTC dominance at 56.10%, total market cap -3.43% against yesterday, and the Fear and Greed Index at 4 (Extreme fear). I read that as a risk off market, but I abstain on YES: the label's 12 month hit rate 57/101 has a 95% interval of 0.467 to 0.657, which does not clear the 0.570 a random day gets. The raw label would say it cuts against YES on "Will BTC close the week higher than it opened?", and I do not count that. CMC's MCP server adds context that does not change that reading: BTC is below its 30 day average of $65,360.62 with a 14 day RSI of 18.18, the top trending narrative is Layer 1 (-1.91% over 24h), and the nearest dated catalyst in CMC news within 14 days is "Federal Reserve FOMC Meeting (December 8-9, 2026)" on 2026-12-08.
 
-9ae771962dae04b319918eafc32f10feacd8b2053d9ffe2914c2b21678c4a2ff
+0ac3f8538440788b7921868dc78d8ab6f9d062fa636f1fef3cdea90a3b7e18a1
 ```
 
 ## How it works
@@ -91,7 +86,7 @@ in CMC news within 14 days is "Federal Reserve FOMC Meeting (December 8-9, 2026)
 - Risk on: Fear and Greed at 60 or more and total market cap up on the day.
 - Risk off: Fear and Greed at 35 or less and total market cap down on the day.
 - Anything else is mixed.
-- `--yes-means up` (the default) says a YES outcome needs prices to rise. Use `--yes-means down` for questions like "Will BTC fall below X?". Risk on supports the side that needs prices up, risk off supports the side that needs them down, and mixed is neutral for both.
+- `--yes-means up` (the default) says a YES outcome needs prices to rise. Use `--yes-means down` for questions like "Will BTC fall below X?". Read raw, risk on supports the side that needs prices up, risk off supports the side that needs them down, and mixed is neutral for both. The note only states that verdict when the label's own backtest clears its noise band, see "When the tool abstains".
 
 The digest is `sha256` of the canonical JSON (sorted keys, no spaces) of `{"responses": {quotes, global_metrics, fear_and_greed}, "market_address", "side", "note"}`. With `--context`, `responses` also holds `mcp_context`, the asset and the three tool results as the exact text CMC returned. `evidence_digest()` recomputes it.
 
@@ -111,13 +106,20 @@ So I do not present the label as a forecast. With `--history`, the note says thi
 
 ## When the tool abstains
 
-A verdict of "supports YES" invites a position. The backtest above says the label has not earned one, so every evidence record carries an `edge` field that checks the label's own record before you lean on it.
+The backtest above says the label has not earned a position, so the note says so itself.
 
-For a risk on or risk off note, `edge` takes the label's hits over the 12 months (risk on followed by a rise, risk off by a fall), computes the 95% Wilson interval, and compares its lower end with the rate a random day gets for that direction. If the lower end does not clear it, `abstain` is `true` and the reason gives the numbers. A mixed label is never a directional call. With `--history` the note adds the sentence "I abstain from sizing a position on this label" and the numbers.
+What abstains where:
 
-On the committed history it abstains for every coin and both directions. For BTC risk off it has 57 right in 101 calls, interval 0.467 to 0.657, against 0.570 for a random day. It is not hard wired: tests show it does not abstain on a planted signal, that it uses the interval and not the point estimate (3 of 3 right still abstains), and that removing the interval changes the BTC answer. `uv run cmc-bridge demo --context --history` prints the field. It does not change the note digest, since the field is computed from the committed history and carries its digest `64899d62...fd8809`.
+- Every note, with no flag, checks the label against the committed 12 month backtest before it writes the verdict. This needs no network and no `--history`.
+- For a risk on or risk off label, it takes the label's hits (risk on followed by a rise, risk off by a fall), the 95% Wilson interval, and the rate a random day gets for that direction. If the lower end of the interval does not clear that rate, the note says "I abstain on YES" (or NO) with those numbers. The raw label stays visible: the sentence still says it read a risk off market and what the label would have said, and `label_verdict` holds that wording as data.
+- A mixed label was already neutral and is never a directional call, so nothing changes there.
+- The `edge` field carries the numbers and `abstain`. `--history` adds the separate sentence about how often the coin rose after days with the same label.
 
-The interval ignores that neighbouring 7 day windows overlap, so it is narrower than it should be and the rule errs towards acting, not towards abstaining.
+On the committed history it abstains for every coin and both directions. For BTC risk off it has 57 right in 101 calls, interval 0.467 to 0.657, against 0.570 for a random day, so `uv run cmc-bridge demo --context` prints the abstaining note above. The note digest covers the raw responses and the note text. The history numbers inside the note come from `uv run cmc-bridge backtest`, and `edge.history_sha256` (`64899d62...fd8809`) names the data they came from.
+
+It is not hard wired. Tests show the note states its verdict when the record is a planted strong signal, that forcing the check to pass turns the note back to a verdict, and that 3 of 3 right still abstains because the interval, not the point estimate, decides.
+
+This is a weak test. It scores the same 12 months the rule was shown, in sample, and neighbouring 7 day windows overlap, so the interval is narrower than the data supports. It cannot show the label has no edge, only that this year gave no evidence of one. I would rerun it each month.
 
 ## Quickstart
 
@@ -151,7 +153,7 @@ The MCP server has two tools. `cmc_market_regime` returns the numbers and the la
 ## Tests
 
 ```bash
-uv run pytest -q    # 83 tests, no network
+uv run pytest -q    # 86 tests, no network
 ```
 
 They cover:
@@ -162,6 +164,7 @@ They cover:
 - The digest changing when any one of the three responses changes, even in a field the note does not use.
 - Keyless versus keyed URLs and headers, the CLI, and the MCP server over stdio.
 - For the MCP context: the numbers read from the keyed capture, context never changing the regime or verdict, the digest changing when a tool result changes while the plain digest stays the same, context for one coin refused for a note on another, the catalyst window skipping past, far and undated rows, the key header and session id sent to CMC, tool errors and malformed MCP content giving a clean error, common date spellings, a notification arriving ahead of the reply, and no REST credits spent when `--context` has no key.
+- For the abstain check: it abstains on the committed history for every coin and direction, states the verdict when the record is a planted strong signal, follows the interval and not the point estimate, and the note follows the check with no flag.
 - For the backtest: the same rule as the live note at every threshold, a planted signal found and labels unrelated to the future not called a signal, the forward return looking exactly 7 days ahead, the Wilson interval, the history digest, and the committed numbers in the table above.
 
 I also mutation-tested the verifier. Each of eight deliberate bugs (threshold off by one, `and` swapped for `or`, a verdict that always says supports, the side flip removed, selecting by ticker, a digest without the responses, `or 50` or a `.get(..., 50)` default on the index read) makes at least one test fail.
