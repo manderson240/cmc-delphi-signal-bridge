@@ -12,7 +12,7 @@ I built it because forecasting agents tend to write notes like "the market looks
 
 ![Architecture](https://raw.githubusercontent.com/manderson240/cmc-delphi-signal-bridge/main/docs/architecture_diagram.png)
 
-Demo video (205 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw.githubusercontent.com/manderson240/cmc-delphi-signal-bridge/main/docs/cmc_bridge_demo.mp4). It covers the REST note, the CMC MCP context and the backtest. Its code panels are cut from the source, and every terminal panel is real output from the captured responses.
+Demo video (162 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw.githubusercontent.com/manderson240/cmc-delphi-signal-bridge/main/docs/cmc_bridge_demo.mp4). It covers the REST note, the CMC MCP context and the backtest. Its code panels are cut from the source, and every terminal panel is real output from the captured responses.
 
 ## For judges
 
@@ -22,7 +22,7 @@ Demo video (205 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw
 | Does the agent do something a plain API call could not (25) | One quotes call gives a price. The note joins three endpoints, reads the coin from the question, gives a verdict for the side held and hashes the raw responses. It runs as a stdio MCP tool, see Quickstart. It also checks its own label against its own 12 month backtest and says when to abstain: every evidence record has an `edge` field, and for BTC risk off it reads `abstain: true` because the hit rate 57 of 101 has a 95% interval of 0.467 to 0.657 that does not clear the 0.570 a random day gets. See "When the tool abstains" |
 | Interesting use of the API (20) | Three REST endpoints, three tools on CMC's hosted MCP server, and 12 months of history from three historical endpoints for a backtest planned before the data was pulled, see "Does the label predict anything?" |
 | Code quality and documentation (15) | Standard library only, 1,044 lines in `src/cmc_delphi_bridge/`, 86 tests, [docs/cmc_api_feedback.md](docs/cmc_api_feedback.md) |
-| Presentation (10) | The diagram and demo video above, 205 seconds |
+| Presentation (10) | The diagram and demo video above, 162 seconds |
 
 Visible real API call: the REST call is `CMCClient.get` in `src/cmc_delphi_bridge/client.py` and the MCP call is `CMCMCPClient.call_tool` in `src/cmc_delphi_bridge/cmc_mcp.py`. The responses they returned on 2026-12-04 at 15:19 UTC, with a key, are committed unedited in `src/cmc_delphi_bridge/samples/keyed_20261204/`. For example `fear_and_greed_v3.json` holds `"value": 4` and `"value_classification": "Extreme fear"` under `status.timestamp` 2026-12-04T15:19:34.253Z. The key is not stored.
 
@@ -173,7 +173,7 @@ I also mutation-tested the verifier. Each of eight deliberate bugs (threshold of
 
 - Repository: this one, MIT licensed.
 - Architecture diagram: `docs/architecture_diagram.png`.
-- Demo video: `docs/cmc_bridge_demo.mp4`, 205 seconds, 2560x1440, narrated.
+- Demo video: `docs/cmc_bridge_demo.mp4`, 162 seconds, 2560x1440, narrated.
 - BUIDL text: `BUIDL_SUBMISSION.md`.
 - API notes: `docs/cmc_api_feedback.md`.
 
