@@ -18,10 +18,10 @@ Demo video (162 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw
 
 | Criterion | Evidence |
 |---|---|
-| Does it work (30) | `uv run pytest -q` prints 86 passed with no network. `uv run cmc-bridge demo --context` rebuilds the keyed 2026-12-04 note from the committed responses and its digest `0ac3f853...3e18a1` |
+| Does it work (30) | `uv run pytest -q` prints 87 passed with no network. `uv run cmc-bridge demo --context` rebuilds the keyed 2026-12-04 note from the committed responses and its digest `0b11070d...668c7d4` |
 | Does the agent do something a plain API call could not (25) | One quotes call gives a price. The note joins three endpoints, reads the coin from the question, gives a verdict for the side held and hashes the raw responses. It runs as a stdio MCP tool, see Quickstart. It also checks its own label against its own 12 month backtest and says when to abstain: every evidence record has an `edge` field, and for BTC risk off it reads `abstain: true` because the hit rate 57 of 101 has a 95% interval of 0.467 to 0.657 that does not clear the 0.570 a random day gets. See "When the tool abstains" |
 | Interesting use of the API (20) | Three REST endpoints, three tools on CMC's hosted MCP server, and 12 months of history from three historical endpoints for a backtest planned before the data was pulled, see "Does the label predict anything?" |
-| Code quality and documentation (15) | Standard library only, 1,044 lines in `src/cmc_delphi_bridge/`, 86 tests, [docs/cmc_api_feedback.md](docs/cmc_api_feedback.md) |
+| Code quality and documentation (15) | Standard library only, 1,044 lines in `src/cmc_delphi_bridge/`, 87 tests, [docs/cmc_api_feedback.md](docs/cmc_api_feedback.md) |
 | Presentation (10) | The diagram and demo video above, 162 seconds |
 
 Visible real API call: the REST call is `CMCClient.get` in `src/cmc_delphi_bridge/client.py` and the MCP call is `CMCMCPClient.call_tool` in `src/cmc_delphi_bridge/cmc_mcp.py`. The responses they returned on 2026-12-04 at 15:19 UTC, with a key, are committed unedited in `src/cmc_delphi_bridge/samples/keyed_20261204/`. For example `fear_and_greed_v3.json` holds `"value": 4` and `"value_classification": "Extreme fear"` under `status.timestamp` 2026-12-04T15:19:34.253Z. The key is not stored.
@@ -32,6 +32,29 @@ Read-only commands to check, last run 2026-12-05 (`demo` and `backtest` use comm
 uv run cmc-bridge demo --context       # note and sha256 from the keyed capture
 uv run cmc-bridge backtest             # BTC 133 calls, 75 right, 56.4%
 uv run cmc-bridge live                 # three live calls, needs network and optionally a key
+```
+
+## Quickstart
+
+```bash
+uv sync
+uv run cmc-bridge demo                                  # offline, from the captured responses
+uv run cmc-bridge demo --question "Will ETH close the week higher than it opened?"   # reads ETH from the question, with its own price, move and market cap
+uv run cmc-bridge demo --question "Will BTC fall below $55,000 this week?" --side NO --yes-means down
+uv run cmc-bridge demo --context                        # offline, from the keyed capture with MCP context
+uv run cmc-bridge live --save receipts/now.json         # three live calls, saves responses and note
+uv run cmc-bridge live --context                        # plus three calls to CMC's MCP server (needs a key)
+uv run cmc-bridge demo --context --history              # plus how often BTC rose after days with the same label
+uv run cmc-bridge backtest                              # the 12 month backtest, from the captured history
+uv run cmc-bridge mcp                                   # stdio MCP server
+```
+
+For `live`, put a free key in `.env` (`cp .env.example .env`, then set `CMC_API_KEY`). The keyless routes work for a few calls and then return HTTP 429 with error 1022.
+
+The MCP server has two tools. `cmc_market_regime` returns the numbers and the label. `cmc_evidence_note` takes `market_address`, `question`, `side` and optional `yes_means` and `asset` (BTC, ETH or SOL). Without `asset` it reads the coin from the question, and refuses when the question names none or more than one. Both take `offline: true` to use the captured responses. `cmc_evidence_note` also takes `context: true` to add the MCP context and `history: true` to add the backtest sentence.
+
+```json
+{"mcpServers": {"cmc-bridge": {"command": "uv", "args": ["run", "--directory", "/path/to/cmc-delphi-signal-bridge", "cmc-bridge", "mcp"]}}}
 ```
 
 ## CoinMarketCap endpoints
@@ -76,9 +99,9 @@ Fear at 10 points down and a market cap up 2.56% point up, so the rule calls it 
 `src/cmc_delphi_bridge/samples/keyed_20261204/` holds a keyed capture from 2026-12-04 at 15:19 UTC: the same three REST responses and the three MCP tool results for BTC, taken in one run of `live --context`. The key itself is not in any file. `uv run cmc-bridge demo --context` gives:
 
 ```
-As of 2026-12-04T15:19:33.871Z, CoinMarketCap shows BTC at $51,206.03 (-4.69% over 24h, market cap $1,030.26B), BTC dominance at 56.10%, total market cap -3.43% against yesterday, and the Fear and Greed Index at 4 (Extreme fear). I read that as a risk off market, but I abstain on YES: the label's 12 month hit rate 57/101 has a 95% interval of 0.467 to 0.657, which does not clear the 0.570 a random day gets. The raw label would say it cuts against YES on "Will BTC close the week higher than it opened?", and I do not count that. CMC's MCP server adds context that does not change that reading: BTC is below its 30 day average of $65,360.62 with a 14 day RSI of 18.18, the top trending narrative is Layer 1 (-1.91% over 24h), and the nearest dated catalyst in CMC news within 14 days is "Federal Reserve FOMC Meeting (December 8-9, 2026)" on 2026-12-08.
+As of 2026-12-04T15:19:33.871Z, CoinMarketCap shows BTC at $51,206.03 (-4.69% over 24h, market cap $1,030.26B), BTC dominance at 56.10%, total market cap -3.43% against yesterday, and the Fear and Greed Index at 4 (Extreme fear). I read that as a risk off market, but I abstain on YES: from 2025-12-07 to 2026-11-27 the label's hit rate 57/101 has a 95% interval of 0.467 to 0.657, which does not clear the 0.570 a random day gets. The raw label would say it cuts against YES on "Will BTC close the week higher than it opened?", and I do not count that. CMC's MCP server adds context that does not change that reading: BTC is below its 30 day average of $65,360.62 with a 14 day RSI of 18.18, the top trending narrative is Layer 1 (-1.91% over 24h), and the nearest dated catalyst in CMC news within 14 days is "Federal Reserve FOMC Meeting (December 8-9, 2026)" on 2026-12-08.
 
-0ac3f8538440788b7921868dc78d8ab6f9d062fa636f1fef3cdea90a3b7e18a1
+0b11070dee3dac550a3e8a44b5719d39ced0e08b97a9220a9ae513b38668c7d4
 ```
 
 ## How it works
@@ -121,29 +144,6 @@ It is not hard wired. Tests show the note states its verdict when the record is 
 
 This is a weak test. It scores the same 12 months the rule was shown, in sample, and neighbouring 7 day windows overlap, so the interval is narrower than the data supports. It cannot show the label has no edge, only that this year gave no evidence of one. I would rerun it each month.
 
-## Quickstart
-
-```bash
-uv sync
-uv run cmc-bridge demo                                  # offline, from the captured responses
-uv run cmc-bridge demo --question "Will ETH close the week higher than it opened?"   # reads ETH from the question, with its own price, move and market cap
-uv run cmc-bridge demo --question "Will BTC fall below $55,000 this week?" --side NO --yes-means down
-uv run cmc-bridge demo --context                        # offline, from the keyed capture with MCP context
-uv run cmc-bridge live --save receipts/now.json         # three live calls, saves responses and note
-uv run cmc-bridge live --context                        # plus three calls to CMC's MCP server (needs a key)
-uv run cmc-bridge demo --context --history              # plus how often BTC rose after days with the same label
-uv run cmc-bridge backtest                              # the 12 month backtest, from the captured history
-uv run cmc-bridge mcp                                   # stdio MCP server
-```
-
-For `live`, put a free key in `.env` (`cp .env.example .env`, then set `CMC_API_KEY`). The keyless routes work for a few calls and then return HTTP 429 with error 1022.
-
-The MCP server has two tools. `cmc_market_regime` returns the numbers and the label. `cmc_evidence_note` takes `market_address`, `question`, `side` and optional `yes_means` and `asset` (BTC, ETH or SOL). Without `asset` it reads the coin from the question, and refuses when the question names none or more than one. Both take `offline: true` to use the captured responses. `cmc_evidence_note` also takes `context: true` to add the MCP context and `history: true` to add the backtest sentence.
-
-```json
-{"mcpServers": {"cmc-bridge": {"command": "uv", "args": ["run", "--directory", "/path/to/cmc-delphi-signal-bridge", "cmc-bridge", "mcp"]}}}
-```
-
 ## Configuration
 
 | Variable | Read by | Required |
@@ -153,7 +153,7 @@ The MCP server has two tools. `cmc_market_regime` returns the numbers and the la
 ## Tests
 
 ```bash
-uv run pytest -q    # 86 tests, no network
+uv run pytest -q    # 87 tests, no network
 ```
 
 They cover:
@@ -169,14 +169,6 @@ They cover:
 
 I also mutation-tested the verifier. Each of eight deliberate bugs (threshold off by one, `and` swapped for `or`, a verdict that always says supports, the side flip removed, selecting by ticker, a digest without the responses, `or 50` or a `.get(..., 50)` default on the index read) makes at least one test fail.
 
-## Hackathon deliverables
-
-- Repository: this one, MIT licensed.
-- Architecture diagram: `docs/architecture_diagram.png`.
-- Demo video: `docs/cmc_bridge_demo.mp4`, 162 seconds, 2560x1440, narrated.
-- BUIDL text: `BUIDL_SUBMISSION.md`.
-- API notes: `docs/cmc_api_feedback.md`.
-
 ## Limits
 
 - The regime rule is two thresholds, not a model. It is meant to be read and argued with, not trusted blindly.
@@ -189,6 +181,14 @@ API notes, including what got in the way: [docs/cmc_api_feedback.md](docs/cmc_ap
 ## Future roadmap
 
 Add more coins by adding their CMC ids, read whether YES needs prices up or down from the question too, and refresh the backtest each month so the history sentence tracks the latest 12 months.
+
+## Hackathon deliverables
+
+- Repository: this one, MIT licensed.
+- Architecture diagram: `docs/architecture_diagram.png`.
+- Demo video: `docs/cmc_bridge_demo.mp4`, 162 seconds, 2560x1440, narrated.
+- BUIDL text: `BUIDL_SUBMISSION.md`.
+- API notes: `docs/cmc_api_feedback.md`.
 
 ## License
 
