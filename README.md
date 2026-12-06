@@ -4,7 +4,7 @@ A small tool that turns live CoinMarketCap data into a dated evidence note for o
 
 The name comes from the oracle at Delphi. The tool does not connect to or post on any particular market.
 
-With `--context` it also asks CoinMarketCap's own hosted MCP server for three things the REST note lacks: where the coin sits against its 30 day average and its 14 day RSI, the top trending narrative, and the nearest dated catalyst in CMC news. That context is added to the note and the hash but never changes the label or the abstain decision.
+With `--context` it also asks CoinMarketCap's own hosted MCP server for three things the REST note lacks: where the coin sits against its 30 day average and its 14 day RSI, the top trending narrative, and the nearest dated catalyst in CMC news. That context is added to the note and the hash but never changes the label or the abstain decision. The offline `demo --context` replays one keyed capture, which is for BTC, so it refuses an ETH or SOL question with a message saying so. `live --context` sends the coin's CMC id for ETH and SOL as well, but I have only captured and run it for BTC.
 
 It runs as a CLI or as a stdio MCP server, so an agent can call it as a tool. It uses only the Python standard library.
 
@@ -18,7 +18,7 @@ Demo video (166 seconds, 2560x1440, narrated): [cmc_bridge_demo.mp4](https://raw
 
 | Criterion | Evidence |
 |---|---|
-| Does it work (30) | `uv run pytest -q` prints 87 passed with no network. `uv run cmc-bridge demo --context` rebuilds the keyed 2026-12-04 note from the committed responses and its digest `0b11070d...668c7d4` |
+| Does it work (30) | `uv run pytest -q` prints 88 passed with no network. `uv run cmc-bridge demo --context` rebuilds the keyed 2026-12-04 note from the committed responses and its digest `0b11070d...668c7d4` |
 | Does the agent do something a plain API call could not (25) | One quotes call gives a price. The note joins three endpoints, reads the coin from the question, gives a verdict for the side held and hashes the raw responses. It runs as a stdio MCP tool, see Quickstart. It also checks its own label against its own 12 month backtest and says when to abstain: every evidence record has an `edge` field, and for BTC risk off it reads `abstain: true` because the hit rate 57 of 101 has a 95% interval of 0.467 to 0.657 that does not clear the 0.570 a random day gets. See "When the tool abstains" |
 | Interesting use of the API (20) | Three REST endpoints, three tools on CMC's hosted MCP server, and 12 months of history from three historical endpoints for a backtest planned before the data was pulled, see "Does the label predict anything?" |
 | Code quality and documentation (15) | Standard library only, 1,046 lines in `src/cmc_delphi_bridge/`, 87 tests, [docs/cmc_api_feedback.md](docs/cmc_api_feedback.md) |

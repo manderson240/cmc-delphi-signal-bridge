@@ -74,6 +74,12 @@ def test_context_for_another_coin_is_refused() -> None:
         note(load_sample_bundle(context=True), question="Will ETH rise this week?")
 
 
+def test_context_refusal_for_other_assets_says_btc_only():
+    for coin in ("ETH", "SOL"):
+        with pytest.raises(ValueError, match="capture covers BTC only"):
+            note(load_sample_bundle(context=True), question=f"Will {coin} rise this week?")
+
+
 def _with_events(rows: list[list[Any]]) -> dict[str, Any]:
     bundle = load_sample_bundle(context=True)
     events = {

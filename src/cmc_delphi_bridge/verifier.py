@@ -249,7 +249,9 @@ def build_evidence(
     if bundle.get("context"):
         if bundle["context"]["asset"] != m["asset"]:
             raise ValueError(
-                f"the MCP context is for {bundle['context']['asset']}, the note is about {m['asset']}"
+                f"the MCP context is for {bundle['context']['asset']}, the note is about {m['asset']}. "
+                "The committed keyed capture covers BTC only, so ETH and SOL context needs "
+                "`live --context` with a CMC_API_KEY"
             )
         context = read_context(bundle["context"], as_of, m["asset_price_usd"])
         note += context_sentence(context)
